@@ -1,4 +1,4 @@
-# Vueltrack v11.2
+# Vueltrack v11.3
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,11 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v11.3
+- **Agregar destino abre directo** la pantalla: Retiro/Entrega, el buscador ("Nombre o dirección del cliente") y, al elegir, el resto de los datos. Se sacó el menú intermedio.
+- **Elegir de mis clientes con varios**: se tildan uno o varios. Con uno se completan sus datos (guía, nota, fletero); con varios se suman todos juntos, cada uno a su fletero.
+- **Se sacó "Pegar varias direcciones"** (de Inicio y de Preparar): dejaba mucho margen de error.
 
 ### v11.2
 - **Clientes · el + funciona como interruptor**: un toque lo suma a la vuelta de hoy (con su tipo habitual, asignado al fletero que corresponde y metido en su ruta); otro toque en el tilde lo saca (si todavía no se hizo).

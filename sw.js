@@ -6,7 +6,7 @@
    por detrás, se activa y la app se recarga sola una vez.
    Firebase, el mapa y las fuentes (archivos con versión fija) también se guardan.
    ========================================================= */
-const VERSION = 'vueltrack-v11.2';
+const VERSION = 'vueltrack-v11.3';
 
 const ARCHIVOS = [
   '/',
@@ -44,7 +44,6 @@ const ARCHIVOS = [
   '/js/tipoParada.js',
   '/js/sumarFletero.js',
   '/js/navegar.js',
-  '/js/agregarVarios.js',
   '/js/ajustesVuelta.js',
   '/js/accionesParada.js',
   '/js/pdfHojaRuta.js',

@@ -9,7 +9,7 @@ import { mapaConPin } from './mapa.js';
 import { paradaDesdeCliente, textoHorario, paradaHecha } from './vuelta.js';
 import { cuandoVa, anotarQuitados } from './fijos.js';
 import { direccionesFrecuentes, agregarFrecuente, descartarFrecuente } from './frecuentes.js';
-import { sumarDestinos } from './agregarVarios.js';
+import { sumarDestinos } from './agregarDestino.js';
 import {
   ICONOS,
   esc,

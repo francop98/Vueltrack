@@ -27,7 +27,7 @@ function pasos(ctx) {
     lista.push({
       icono: ICONOS.inicio,
       titulo: `${n()}El resto del día, desde Inicio`,
-      texto: `“Agregar destino” suma uno, varios clientes o direcciones pegadas, y cada uno entra en la ruta de su fletero.${
+      texto: `“Agregar destino”: elegís Retiro o Entrega y buscás el cliente por nombre o una dirección; con “Elegir de mis clientes” tildás uno o varios. Cada destino entra en la ruta de su fletero.${
         enEquipo
           ? ' En “Salen hoy” sumás un fletero y, tocándolo, le pasás destinos, cambiás su hora y punto de salida, su vehículo y carga de hoy, o lo sacás. Lo que el fletero asignado no puede llevar se marca en rojo.'
           : ''

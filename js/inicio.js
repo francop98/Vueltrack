@@ -12,7 +12,7 @@ import { htmlBotonMaps, htmlBotonDestinoWhatsApp, htmlBotonRecorrido, conectarMa
 import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
 import { reordenarFletero, mensajeError, nombreOrden, ORDENES } from './ordenar.js';
 import { elegirOrden } from './salida.js';
-import { abrirMenuAgregar } from './agregarVarios.js';
+import { abrirAgregarDestino } from './agregarDestino.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
 import { etiquetaTipo } from './tipoParada.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
@@ -520,7 +520,7 @@ function uidDeLaLista(grupos) {
 }
 
 $('btn-agregar-destino').addEventListener('click', () => {
-  abrirMenuAgregar({ ctx, fecha, vuelta });
+  abrirAgregarDestino({ ctx, fecha, vuelta });
 });
 
 /* Fleteros que salen hoy (los "solo por un día" cuentan solo hoy) */

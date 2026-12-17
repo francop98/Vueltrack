@@ -8,7 +8,7 @@
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { escucharClientes, guardarVuelta, fleterosDelEquipo, obtenerVuelta } from './datos.js';
 import { paradaNueva, paradaDesdeCliente, paradaHecha } from './vuelta.js';
-import { activosDelDia, sugerirFletero } from './asignar.js';
+import { activosDelDia, sugerirFletero, asignarPendientes } from './asignar.js';
 import { selectorBultos, puedeLlevar, motivoNoLleva, htmlMinimo, conectarMinimo } from './cargas.js';
 import { reordenarFletero, mensajeError, baseDeFletero } from './ordenar.js';
 import { htmlTipo, conectarTipo, nombreTipo } from './tipoParada.js';
@@ -100,6 +100,25 @@ export async function insertarEnRutas({ equipo, fecha, vuelta, nuevas }) {
   return { ordenada: true, posiciones, error };
 }
 
+/* Suma varios destinos de una: les asigna fletero (habitual, zona, vehículo
+   y carga) y, si la vuelta ya estaba ordenada, los mete en las rutas */
+export async function sumarDestinos({ ctx, fecha, vuelta, nuevas }) {
+  const equipo = ctx.equipo;
+  const salen = activosDelDia(vuelta, fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha));
+  const actuales = (vuelta && vuelta.paradas) || [];
+  let conFletero;
+  if (salen.length > 1) {
+    const ids = new Set(nuevas.map((p) => p.id));
+    conFletero = asignarPendientes([...actuales, ...nuevas], salen, vuelta).paradas.filter((p) => ids.has(p.id));
+  } else {
+    const uid = (salen[0] && salen[0].uid) || ctx.user.uid;
+    conFletero = nuevas.map((p) => ({ ...p, fleteroUid: uid }));
+  }
+  const r = await insertarEnRutas({ equipo, fecha, vuelta: { ...(vuelta || {}), paradas: actuales }, nuevas: conFletero });
+  if (r.error) aviso(r.error);
+  else aviso(`${conFletero.length === 1 ? 'Se sumó 1 destino' : `Se sumaron ${conFletero.length} destinos`}${r.ordenada ? ', cada uno en la ruta de su fletero' : ''}`);
+}
+
 export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   const equipo = ctx.equipo;
   const fleteros = fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha);
@@ -116,11 +135,13 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     titulo: 'Agregar destino',
     html: `
       ${htmlTipo('ad-tipo', 'retiro', '¿Qué es?')}
-      ${htmlBuscador('ad-dir', 'Dirección o cliente', 'Dirección, cliente o nombre del lugar')}
+      ${htmlBuscador('ad-dir', 'Buscar', 'Nombre o dirección del cliente')}
       <button type="button" class="btn btn-contorno" id="ad-ver-clientes">${ICONOS.clientes}Elegir de mis clientes</button>
       <div class="seccion oculto" id="ad-clientes">
-        <div class="campo"><label for="ad-filtro" class="solo-lector">Buscar cliente</label><input id="ad-filtro" placeholder="Buscar por nombre o dirección" autocomplete="off"></div>
+        <div class="campo"><label for="ad-filtro" class="solo-lector">Filtrar clientes</label><input id="ad-filtro" placeholder="Filtrar por nombre o dirección" autocomplete="off"></div>
+        <span class="texto-tenue">Tildá uno o varios.</span>
         <div class="lista lista-clientes-hoja" id="ad-lista-clientes"></div>
+        <button type="button" class="btn btn-primario oculto" id="ad-clientes-seguir"></button>
       </div>
       <div id="ad-paso2" class="seccion oculto">
         <div class="campo"><label for="ad-nombre">Nombre</label><input id="ad-nombre" placeholder="Nombre del destino" autocomplete="off"></div>
@@ -157,7 +178,13 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     el.querySelector('#ad-titulo-datos').textContent = `Datos ${t === 'entrega' ? 'de la' : 'del'} ${n} (opcional)`;
     el.querySelector('#ad-agregar').textContent = `Agregar ${n} a la vuelta`;
   };
-  const tipoElegido = conectarTipo(el, 'ad-tipo', { tipo: 'retiro', alCambiar: pintarTextosTipo });
+  const tipoElegido = conectarTipo(el, 'ad-tipo', {
+    tipo: 'retiro',
+    alCambiar: (t) => {
+      pintarTextosTipo(t);
+      if (typeof pintarSeguir === 'function' && tildados.size) pintarSeguir();
+    }
+  });
 
   const pintarFleteros = () => {
     if (!varios || !elegido) return;
@@ -223,9 +250,12 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     }
   });
 
-  /* Lista de clientes para elegir con un toque (con filtro) */
+  /* "Elegir de mis clientes": se tildan uno o varios.
+     Uno → se completan sus datos abajo (guía, nota, fletero…).
+     Varios → se suman todos juntos, cada uno con sus datos de cliente. */
   const normal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const yaPendientes = new Set(((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p)).map((p) => p.clienteId).filter(Boolean));
+  const tildados = new Set();
   function pintarClientes() {
     const q = normal(el.querySelector('#ad-filtro').value.trim());
     const visibles = clientes.filter((c) => !q || normal(c.nombre).includes(q) || normal(c.direccion).includes(q));
@@ -234,14 +264,25 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
       : visibles
           .map(
             (c) => `
-        <button type="button" class="fila" data-cliente="${esc(c.id)}">
+        <label class="fila casilla-fila" for="adc-${esc(c.id)}">
+          <input type="checkbox" id="adc-${esc(c.id)}" data-cliente="${esc(c.id)}" ${tildados.has(c.id) ? 'checked' : ''}>
           <span class="fila-cuerpo">
             <span class="fila-titulo-texto">${esc(String(c.nombre).toUpperCase())}</span>
             <span class="fila-detalle">${yaPendientes.has(c.id) ? 'Ya está en la vuelta · ' : ''}${esc(c.direccion)}</span>
           </span>
-        </button>`
+        </label>`
           )
           .join('') || '<p class="texto-tenue">No hay clientes con ese nombre.</p>';
+  }
+  function pintarSeguir() {
+    const b = el.querySelector('#ad-clientes-seguir');
+    const n = tildados.size;
+    b.classList.toggle('oculto', !n);
+    const tipo = nombreTipo(tipoElegido()).toLowerCase();
+    if (n === 1) {
+      const c = clientes.find((x) => tildados.has(x.id));
+      b.textContent = `Seguir con ${c ? String(c.nombre).toUpperCase() : 'el cliente'}`;
+    } else b.textContent = `Sumar ${n} clientes como ${tipo} a la vuelta`;
   }
   el.querySelector('#ad-ver-clientes').addEventListener('click', () => {
     const panel = el.querySelector('#ad-clientes');
@@ -253,17 +294,31 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     }
   });
   el.querySelector('#ad-filtro').addEventListener('input', pintarClientes);
-  el.querySelector('#ad-lista-clientes').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cliente]');
-    if (!b) return;
-    const c = clientes.find((x) => x.id === b.dataset.cliente);
+  el.querySelector('#ad-lista-clientes').addEventListener('change', (e) => {
+    const c = e.target.closest('[data-cliente]');
     if (!c) return;
-    elegido = paradaDesdeCliente(c);
-    el.querySelector('#ad-dir').value = elegido.direccion;
-    el.querySelector('#ad-clientes').classList.add('oculto');
-    el.querySelector('#ad-ver-clientes').classList.add('oculto');
-    mostrarPaso2();
-    el.querySelector('#ad-nombre').scrollIntoView({ block: 'center' });
+    if (c.checked) tildados.add(c.dataset.cliente);
+    else tildados.delete(c.dataset.cliente);
+    pintarSeguir();
+  });
+  let sumandoVarios = false;
+  el.querySelector('#ad-clientes-seguir').addEventListener('click', async () => {
+    const elegidos = clientes.filter((x) => tildados.has(x.id));
+    if (!elegidos.length) return;
+    if (elegidos.length === 1) {
+      elegido = paradaDesdeCliente(elegidos[0]);
+      el.querySelector('#ad-dir').value = elegido.direccion;
+      el.querySelector('#ad-clientes').classList.add('oculto');
+      el.querySelector('#ad-ver-clientes').classList.add('oculto');
+      mostrarPaso2();
+      el.querySelector('#ad-nombre').scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (sumandoVarios) return;
+    sumandoVarios = true;
+    const nuevas = elegidos.map((c) => ({ ...paradaDesdeCliente(c), tipo: tipoElegido() }));
+    hoja.cerrar();
+    await sumarDestinos({ ctx, fecha, vuelta, nuevas });
   });
 
   el.querySelector('#ad-fleteros').addEventListener('click', (e) => {
