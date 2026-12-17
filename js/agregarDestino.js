@@ -127,6 +127,7 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   let clientes = [];
   let elegido = null; // parada armada a partir de lo buscado
   let uidElegido = null;
+  let fleteroAMano = false;
   let bultosElegidos = () => ({ bultos: 1, bultosDetalle: [], cargas: [] });
   let minimoElegido = () => (elegido && elegido.vehiculoMinimo) || '';
   let cortar = null;
@@ -143,7 +144,7 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
         <div class="lista lista-clientes-hoja" id="ad-lista-clientes"></div>
         <button type="button" class="btn btn-primario oculto" id="ad-clientes-seguir"></button>
       </div>
-      <div id="ad-paso2" class="seccion oculto">
+      <div id="ad-paso2" class="seccion">
         <div class="campo"><label for="ad-nombre">Nombre</label><input id="ad-nombre" placeholder="Nombre del destino" autocomplete="off"></div>
         <div class="grilla-2 siempre">
           <div class="campo"><label for="ad-desde">Recibe desde</label><input id="ad-desde" type="time" class="input"></div>
@@ -164,7 +165,7 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
           <div class="chips" id="ad-fleteros"></div>
           <span class="texto-tenue" id="ad-sugerido"></span>
         </div>
-        <button type="button" class="btn btn-primario btn-grande" id="ad-agregar">Agregar retiro a la vuelta</button>
+        <button type="button" class="btn btn-primario btn-grande" id="ad-agregar">Agregar retiro</button>
       </div>`,
     alCerrar: () => cortar && cortar()
   });
@@ -176,7 +177,7 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   const pintarTextosTipo = (t) => {
     const n = nombreTipo(t).toLowerCase();
     el.querySelector('#ad-titulo-datos').textContent = `Datos ${t === 'entrega' ? 'de la' : 'del'} ${n} (opcional)`;
-    el.querySelector('#ad-agregar').textContent = `Agregar ${n} a la vuelta`;
+    el.querySelector('#ad-agregar').textContent = `Agregar ${n}`;
   };
   const tipoElegido = conectarTipo(el, 'ad-tipo', {
     tipo: 'retiro',
@@ -187,8 +188,8 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   });
 
   const pintarFleteros = () => {
-    if (!varios || !elegido) return;
-    const prueba = { ...elegido, ...bultosElegidos(), vehiculoMinimo: minimoElegido() };
+    if (!varios) return;
+    const prueba = { ...(elegido || {}), ...bultosElegidos(), vehiculoMinimo: minimoElegido() };
     el.querySelector('#ad-fleteros').innerHTML = activos
       .map((f) => {
         const apto = puedeLlevar(prueba, f, vuelta);
@@ -199,8 +200,13 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   };
 
   const sugerir = () => {
+    if (!elegido) {
+      pintarFleteros();
+      return;
+    }
     const prueba = { ...elegido, ...bultosElegidos(), vehiculoMinimo: minimoElegido() };
-    uidElegido = sugerirFletero(prueba, (vuelta && vuelta.paradas) || [], activos, vuelta);
+    // Si ya se eligió el fletero a mano, se respeta
+    if (!fleteroAMano) uidElegido = sugerirFletero(prueba, (vuelta && vuelta.paradas) || [], activos, vuelta);
     const f = activos.find((x) => x.uid === uidElegido);
     const alguno = activos.some((x) => puedeLlevar(prueba, x, vuelta));
     el.querySelector('#ad-sugerido').textContent = !alguno
@@ -213,25 +219,43 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     pintarFleteros();
   };
 
-  const mostrarPaso2 = () => {
-    el.querySelector('#ad-paso2').classList.remove('oculto');
-    el.querySelector('#ad-nombre').value = elegido.nombre;
-    el.querySelector('#ad-desde').value = elegido.desde || '';
-    el.querySelector('#ad-hasta').value = elegido.hasta || '';
-    el.querySelector('#ad-tel').value = elegido.telefono || '';
-    el.querySelector('#ad-contacto').value = elegido.contacto || '';
-    el.querySelector('#ad-nota').value = elegido.nota || '';
+  /* Completa los datos con lo del destino elegido (sin pisar lo que ya se escribió a mano) */
+  const poner = (id, valor) => {
+    const campo = el.querySelector(id);
+    if (!campo.value.trim() || campo.dataset.auto === '1') {
+      campo.value = valor || '';
+      campo.dataset.auto = '1';
+    }
+  };
+  ['#ad-nombre', '#ad-desde', '#ad-hasta', '#ad-tel', '#ad-contacto', '#ad-nota'].forEach((id) =>
+    el.querySelector(id).addEventListener('input', (e) => {
+      e.target.dataset.auto = '';
+    })
+  );
+  const pintarCargas = (base) => {
     // Bultos con su mercadería (y vehículo que necesita): con eso se sugiere el fletero
     const enEquipo = equipo.modo === 'equipo';
-    const sel = selectorBultos(equipo, elegido, { id: 'ad-b', titulo: 'Tipo de bulto', conCantidad: true });
-    el.querySelector('#ad-cargas').innerHTML = sel.html + (enEquipo ? htmlMinimo('ad-minimo', elegido.vehiculoMinimo) : '');
+    const sel = selectorBultos(equipo, base, { id: 'ad-b', titulo: 'Tipo de bulto', conCantidad: true });
+    el.querySelector('#ad-cargas').innerHTML = sel.html + (enEquipo ? htmlMinimo('ad-minimo', base.vehiculoMinimo) : '');
     bultosElegidos = sel.conectar(el.querySelector('#ad-cargas'), () => setTimeout(sugerir, 0));
     if (enEquipo) {
-      minimoElegido = conectarMinimo(el.querySelector('#ad-cargas'), 'ad-minimo', elegido.vehiculoMinimo);
+      minimoElegido = conectarMinimo(el.querySelector('#ad-cargas'), 'ad-minimo', base.vehiculoMinimo);
       el.querySelector('#ad-minimo').addEventListener('click', () => setTimeout(sugerir, 0));
     }
+  };
+  const mostrarPaso2 = () => {
+    poner('#ad-nombre', elegido.nombre);
+    poner('#ad-desde', elegido.desde);
+    poner('#ad-hasta', elegido.hasta);
+    poner('#ad-tel', elegido.telefono);
+    poner('#ad-contacto', elegido.contacto);
+    poner('#ad-nota', elegido.nota);
+    pintarCargas(elegido);
     sugerir();
   };
+  // La pantalla completa se ve desde el principio; los datos se completan al elegir el destino
+  pintarCargas(paradaNueva({ cargas: [] }));
+  pintarFleteros();
 
   crearBuscador(el.querySelector('#ad-dir'), {
     foco: () => equipo.base,
@@ -325,12 +349,18 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     const b = e.target.closest('[data-uid]');
     if (!b) return;
     uidElegido = b.dataset.uid;
+    fleteroAMano = true;
     pintarFleteros();
   });
 
   let agregando = false;
   el.querySelector('#ad-agregar').addEventListener('click', async () => {
-    if (agregando || !elegido) return;
+    if (agregando) return;
+    if (!elegido) {
+      aviso('Primero buscá el cliente o la dirección');
+      el.querySelector('#ad-dir').focus();
+      return;
+    }
     const desde = el.querySelector('#ad-desde').value;
     const hasta = el.querySelector('#ad-hasta').value;
     if (desde && hasta && desde >= hasta) {

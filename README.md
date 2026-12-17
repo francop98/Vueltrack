@@ -1,4 +1,4 @@
-# Vueltrack v11.3
+# Vueltrack v11.4
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,10 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v11.4
+- **Mapa de Inicio**: los destinos hechos salen del mapa, los pendientes se numeran de nuevo (1, 2, 3…) en el orden en que se van a hacer y el recorrido arranca desde el último hecho.
+- **Agregar destino**: la pantalla completa se ve desde que se abre (no recién al elegir la dirección). Al elegir el cliente o la dirección se completan sus datos sin pisar lo que ya escribiste. El botón dice "Agregar retiro" o "Agregar entrega".
 
 ### v11.3
 - **Agregar destino abre directo** la pantalla: Retiro/Entrega, el buscador ("Nombre o dirección del cliente") y, al elegir, el resto de los datos. Se sacó el menú intermedio.

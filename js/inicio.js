@@ -17,6 +17,7 @@ import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './acciones
 import { etiquetaTipo } from './tipoParada.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
 import { crearMapa, pintarVuelta } from './mapa.js';
+import { decodificarPolilinea } from './rutas.js';
 import { abrirSumarFletero, abrirPasarVarios, abrirOpcionesFletero } from './sumarFletero.js';
 import { activosDelDia } from './asignar.js';
 import { miUbicacion } from './rutas.js';
@@ -860,6 +861,33 @@ function cargarLeaflet() {
   return leaflet;
 }
 
+/* En el mapa solo quedan los pendientes, numerados de nuevo (1, 2, 3…) en el orden
+   en que se van a hacer, y el recorrido arranca desde el último hecho */
+function gruposParaMapa(grupos) {
+  return grupos.map((g) => {
+    const hechas = g.paradas.filter((p) => p.hecha);
+    const pendientes = g.paradas.filter((p) => !p.hecha).map((p, i) => ({ ...p, numero: i + 1 }));
+    let linea = decodificarPolilinea(g.geometria);
+    if (!pendientes.length) linea = [];
+    else if (hechas.length && linea.length) {
+      const ultima = hechas[hechas.length - 1];
+      if (Number.isFinite(ultima.lat)) {
+        let mejor = 0;
+        let menor = Infinity;
+        linea.forEach(([lat, lng], i) => {
+          const d = (lat - ultima.lat) ** 2 + (lng - ultima.lng) ** 2;
+          if (d < menor) {
+            menor = d;
+            mejor = i;
+          }
+        });
+        linea = linea.slice(mejor);
+      }
+    }
+    return { ...g, paradas: pendientes, linea };
+  });
+}
+
 async function pintarMapaInicio(ajustar = true) {
   try {
     await cargarLeaflet();
@@ -876,7 +904,7 @@ async function pintarMapaInicio(ajustar = true) {
   mapaInicio.invalidateSize();
   pintarVuelta(mapaInicio, {
     base: ctx.equipo.base,
-    grupos: gruposMapa,
+    grupos: gruposParaMapa(gruposMapa),
     ajustar: ajustar || primera,
     alTocarParada: (p) => abrirDestino(p.id)
   });

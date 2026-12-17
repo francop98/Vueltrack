@@ -49,7 +49,8 @@ export function pintarVuelta(mapa, { base, grupos, alTocarParada, ajustar = true
   }
 
   grupos.forEach((g) => {
-    const linea = decodificarPolilinea(g.geometria);
+    // g.linea: recorrido ya recortado (ej.: sin el tramo hecho); si no, el completo
+    const linea = g.linea || decodificarPolilinea(g.geometria);
     if (linea.length) {
       L.polyline(linea, { color: g.color, weight: 5, opacity: 0.85 }).addTo(capa);
     }
