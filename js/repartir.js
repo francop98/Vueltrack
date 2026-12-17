@@ -383,8 +383,8 @@ async function pasaElCandado(paradas) {
   const lista = problemas.slice(0, 6).join('\n• ');
   const ir = await confirmar({
     titulo: problemas.length === 1 ? 'Hay 1 parada que no se puede mandar así' : `Hay ${problemas.length} paradas que no se pueden mandar así`,
-    texto: `• ${lista}${problemas.length > 6 ? `\n…y ${problemas.length - 6} más` : ''}\n\nResolvelo en Armar: asignala a otro, cambiá el vehículo del día o pasala a otro día.`,
-    aceptar: 'Resolver en Armar',
+    texto: `• ${lista}${problemas.length > 6 ? `\n…y ${problemas.length - 6} más` : ''}\n\nResolvelo en Preparar: asignala a otro, cambiá el vehículo del día o pasala a otro día.`,
+    aceptar: 'Resolver en Preparar',
     cancelar: 'Mandar igual'
   });
   if (ir) {

@@ -14,7 +14,7 @@ function pasos(ctx) {
       {
         icono: ICONOS.armar,
         titulo: '1. Armá la vuelta',
-        texto: 'En Armar escribí una dirección o el nombre de un comercio. Tus clientes habituales se suman con un toque.'
+        texto: 'En Preparar escribí una dirección o el nombre de un comercio. Tus clientes habituales se suman con un toque.'
       },
       {
         icono: ICONOS.ordenar,

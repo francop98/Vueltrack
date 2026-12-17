@@ -1,5 +1,7 @@
 /* =========================================================
-   Vueltrack — Armar la vuelta
+   Vueltrack — Preparar la salida (antes "Armar")
+   Se usa para la primera salida del día o para dejar listo otro día.
+   Todo lo que pasa después se maneja desde Inicio.
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
 import {
@@ -745,10 +747,7 @@ function pintarAjustes() {
   const a = ctx.equipo.ajustes || {};
   $('txt-base').textContent = ctx.equipo.base ? ctx.equipo.base.direccion : 'Elegir…';
   if (document.activeElement !== $('salida')) $('salida').value = horaDeSalida(vuelta, ctx.equipo, fecha);
-  $('volver').checked = a.volver !== false;
-  $('demora').value = String(a.demora ?? 5);
   $('txt-orden').textContent = nombreOrden(a.orden || 'optimo');
-  $('txt-pausa').textContent = a.pausa && a.pausa.desde && Number(a.pausa.minutos) > 0 ? `${a.pausa.minutos} min, entre ${a.pausa.desde} y ${a.pausa.hasta}` : 'Sin pausa';
   pintarBotones();
 }
 
@@ -774,43 +773,6 @@ $('btn-borrar-todo').addEventListener('click', async () => {
 });
 
 /* ---------- Pausa de la jornada (almuerzo) ---------- */
-$('btn-pausa').addEventListener('click', () => {
-  const actual = (ctx.equipo.ajustes || {}).pausa || { desde: '13:00', hasta: '14:30', minutos: 30 };
-  const hoja = abrirHoja({
-    titulo: 'Pausa de la jornada',
-    html: `
-      <p class="texto-tenue">Se suma al recorrido para que las horas de llegada sean reales. Se toma en algún momento dentro de ese horario.</p>
-      <div class="grilla-2 siempre">
-        <div class="campo"><label for="pa-desde">Entre las</label><input type="time" id="pa-desde" value="${esc(actual.desde || '13:00')}"></div>
-        <div class="campo"><label for="pa-hasta">Y las</label><input type="time" id="pa-hasta" value="${esc(actual.hasta || '14:30')}"></div>
-      </div>
-      <div class="campo">
-        <label for="pa-min">Duración</label>
-        <select id="pa-min" class="input">
-          ${[15, 20, 30, 45, 60, 90].map((m) => `<option value="${m}" ${Number(actual.minutos) === m ? 'selected' : ''}>${m} min</option>`).join('')}
-        </select>
-      </div>
-      <button type="button" class="btn btn-primario btn-grande" id="pa-guardar">Guardar pausa</button>
-      <button type="button" class="btn" id="pa-quitar">Sin pausa</button>`
-  });
-  hoja.el.querySelector('#pa-guardar').addEventListener('click', async () => {
-    const desde = hoja.el.querySelector('#pa-desde').value;
-    const hasta = hoja.el.querySelector('#pa-hasta').value;
-    if (!desde || !hasta || desde > hasta) {
-      aviso('Revisá el horario de la pausa');
-      return;
-    }
-    await actualizarEquipo(ctx.equipo.id, { 'ajustes.pausa': { desde, hasta, minutos: Number(hoja.el.querySelector('#pa-min').value) } });
-    hoja.cerrar();
-    aviso('Pausa guardada. Se aplica al ordenar la vuelta.');
-  });
-  hoja.el.querySelector('#pa-quitar').addEventListener('click', async () => {
-    await actualizarEquipo(ctx.equipo.id, { 'ajustes.pausa': null });
-    hoja.cerrar();
-    aviso('Sin pausa');
-  });
-});
-
 /* ---------- Carga rápida: pegar una lista de direcciones ---------- */
 $('btn-pegar').addEventListener('click', () => {
   const hoja = abrirHoja({
@@ -939,8 +901,6 @@ $('btn-ahora').addEventListener('click', async () => {
   await guardarSalida(hora);
   aviso(`Salida a las ${hora}`);
 });
-$('volver').addEventListener('change', () => actualizarEquipo(ctx.equipo.id, { 'ajustes.volver': $('volver').checked }));
-$('demora').addEventListener('change', () => actualizarEquipo(ctx.equipo.id, { 'ajustes.demora': Number($('demora').value) }));
 
 $('btn-base').addEventListener('click', () => elegirPuntoDeSalida(ctx.equipo));
 

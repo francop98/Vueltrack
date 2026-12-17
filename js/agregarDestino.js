@@ -177,7 +177,7 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     const f = activos.find((x) => x.uid === uidElegido);
     const alguno = activos.some((x) => puedeLlevar(prueba, x, vuelta));
     el.querySelector('#ad-sugerido').textContent = !alguno
-      ? 'Ninguno de los que salen puede llevar estos bultos o necesita otro vehículo. Elegí a mano o cambiá el vehículo del día en Armar.'
+      ? 'Ninguno de los que salen puede llevar estos bultos o necesita otro vehículo. Elegí a mano o cambiá su vehículo de hoy tocándolo en “Salen hoy”.'
       : f && prueba.fleteroHabitual === f.uid
         ? `Sugerido: ${f.nombre}, es su fletero habitual.`
         : f

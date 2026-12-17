@@ -195,7 +195,7 @@ function editarFletero(f) {
     quitar.addEventListener('click', async () => {
       const ok = await confirmar({
         titulo: `¿Quitar a ${f.nombre}?`,
-        texto: 'Deja de aparecer para asignarle paradas. Sus paradas de hoy se pueden reasignar desde Armar.',
+        texto: 'Deja de aparecer para asignarle paradas. Sus paradas de hoy se pueden pasar a otro desde Inicio.',
         aceptar: 'Quitar',
         peligro: true
       });

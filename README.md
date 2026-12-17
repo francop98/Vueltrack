@@ -1,4 +1,4 @@
-# Vueltrack v10.0
+# Vueltrack v11.0
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,13 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v11.0 — Todo el día desde Inicio
+- **"Armar" pasa a llamarse "Preparar"** (la salida del día). Se usa para la primera vuelta o para dejar listo otro día; todo lo que pasa después se hace desde Inicio.
+- **Agregar destino (Inicio) es un menú**: *Un destino*, *Varios clientes* (tildando) o *Pegar varias direcciones*. Cada uno con Retiro/Entrega arriba. Los nuevos se asignan solos al fletero que corresponde y entran en su ruta.
+- **Tocando un fletero en "Salen hoy"**: Pasarle destinos, **Hora y punto de salida** (recalcula sus horarios sin cambiarle el orden), **Vehículo y carga de hoy** y No sale hoy.
+- **Avisos en rojo en Inicio**: los destinos que el fletero asignado no puede llevar (vehículo o mercadería), para reasignarlos.
+- **Ajustes de la vuelta a Equipo**: vuelvo al punto de salida, demora por parada y pausa ("Cómo se calcula la vuelta"). En Preparar quedan salgo desde, hora de salida y orden.
 
 ### v10.0
 - **Hojas con opciones, prolijas en toda la app**: "¿Con qué app?" (Buscar en Maps) ahora muestra cada app con su descripción y un ícono chico. Se arregló lo mismo en "Orden de las paradas" (Reordenar), que también tenía íconos gigantes.

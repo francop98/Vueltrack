@@ -172,9 +172,9 @@ function pintarVacio() {
   if (ctx.organizador) {
     $('vacio-titulo').textContent = sinOrdenar ? `Tenés ${sinOrdenar} paradas sin ordenar` : 'Todavía no armaste la vuelta de hoy';
     $('vacio-texto').textContent = sinOrdenar
-      ? 'Entrá a Armar y tocá “Ordenar la vuelta”.'
+      ? 'Entrá a Preparar y tocá “¡Vamos!”.'
       : 'Cargá direcciones o sumá clientes habituales y Vueltrack la ordena.';
-    $('vacio-boton').textContent = sinOrdenar ? 'Seguir armando' : 'Armar la vuelta';
+    $('vacio-boton').textContent = sinOrdenar ? 'Seguir preparando' : 'Preparar la salida';
     mostrar('vacio-boton', true);
   } else {
     $('vacio-titulo').textContent = 'Todavía no tenés paradas para hoy';

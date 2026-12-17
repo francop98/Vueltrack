@@ -12,9 +12,10 @@ import { htmlBotonMaps, htmlBotonDestinoWhatsApp, htmlBotonRecorrido, conectarMa
 import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
 import { reordenarFletero, mensajeError, nombreOrden, ORDENES } from './ordenar.js';
 import { elegirOrden } from './salida.js';
-import { abrirAgregarDestino } from './agregarDestino.js';
+import { abrirMenuAgregar } from './agregarVarios.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
 import { etiquetaTipo } from './tipoParada.js';
+import { puedeLlevar, motivoNoLleva } from './cargas.js';
 import { crearMapa, pintarVuelta } from './mapa.js';
 import { abrirSumarFletero, abrirPasarVarios, abrirOpcionesFletero } from './sumarFletero.js';
 import { activosDelDia } from './asignar.js';
@@ -189,9 +190,9 @@ function pintarVacio() {
   if (ctx.organizador) {
     $('vacio-titulo').textContent = sinOrdenar ? `Tenés ${sinOrdenar} paradas sin ordenar` : 'Todavía no armaste la vuelta de hoy';
     $('vacio-texto').textContent = sinOrdenar
-      ? 'Entrá a Armar y tocá “Ordenar la vuelta”.'
+      ? 'Entrá a Preparar y tocá “¡Vamos!”.'
       : 'Cargá direcciones o sumá clientes habituales y Vueltrack la ordena.';
-    $('vacio-boton').textContent = sinOrdenar ? 'Seguir armando' : 'Armar la vuelta';
+    $('vacio-boton').textContent = sinOrdenar ? 'Seguir preparando' : 'Preparar la salida';
     mostrar('vacio-boton', true);
   } else {
     $('vacio-titulo').textContent = 'Todavía no tenés paradas para hoy';
@@ -252,6 +253,15 @@ function pintarProxima(grupos) {
 `;
 }
 
+/* Quien organiza ve en rojo los destinos que el fletero asignado no puede llevar
+   (vehículo o mercadería), para pasárselos a otro */
+function problemaDe(p) {
+  if (!ctx.organizador || p.hecha || paradaHecha(p)) return '';
+  const f = fleteroDe(p.fleteroUid);
+  if (!f || puedeLlevar(p, f, vuelta)) return '';
+  return `${f.nombre}: ${motivoNoLleva(p, f, vuelta)}. Tocalo y elegí Reasignar.`;
+}
+
 function filaParada(p) {
   const horario = textoHorario(p);
   const resumen = [p.llegada != null ? horaDeSegundos(p.llegada) : '', p.direccion, horario].filter(Boolean).join(' · ');
@@ -261,13 +271,14 @@ function filaParada(p) {
     p.urgente ? '<span class="etiqueta etiqueta-acento">urgente</span>' : ''
   ].join('');
   const frente = `
-    <div class="fila fila-destino ${p.actual ? 'actual' : ''} ${deslizable(p) ? 'fila-frente' : ''}" data-fila="${esc(p.id)}">
+    <div class="fila fila-destino ${p.actual ? 'actual' : ''} ${problemaDe(p) ? 'fila-conflicto' : ''} ${deslizable(p) ? 'fila-frente' : ''}" data-fila="${esc(p.id)}">
       <button type="button" class="fila enlace-plano sin-padding" data-abrir="${esc(p.id)}" aria-label="Opciones de ${esc(p.nombre)}">
         <span class="numero ${p.tipo === 'retiro' ? 'retiro' : 'entrega'}">${p.numero}</span>
         <span class="fila-cuerpo">
           <span class="fila-titulo-texto">${esc(p.nombre)}</span>
           <span class="fila-detalle">${esc(resumen)}</span>
           <span class="fila-etiquetas">${etiquetas}</span>
+          ${problemaDe(p) ? `<span class="texto-conflicto">⚠ ${esc(problemaDe(p))}</span>` : ''}
         </span>
       </button>
       ${
@@ -509,7 +520,7 @@ function uidDeLaLista(grupos) {
 }
 
 $('btn-agregar-destino').addEventListener('click', () => {
-  abrirAgregarDestino({ ctx, fecha, vuelta });
+  abrirMenuAgregar({ ctx, fecha, vuelta });
 });
 
 /* Fleteros que salen hoy (los "solo por un día" cuentan solo hoy) */

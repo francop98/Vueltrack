@@ -13,7 +13,7 @@ import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, 
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { paradaHecha } from './vuelta.js';
 import { activosDelDia, redistribuirPorZona, asignarPendientes } from './asignar.js';
-import { puedeLlevar, motivoNoLleva } from './cargas.js';
+import { puedeLlevar, motivoNoLleva, editarQueLleva } from './cargas.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { etiquetaTipo } from './tipoParada.js';
 import { esc, abrirHoja, aviso, confirmar, botonCargando, fechaISO, horaAhora } from './ui.js';
@@ -378,7 +378,9 @@ export function abrirOpcionesFletero({ ctx, fecha, vuelta, uid }) {
     titulo: f.nombre,
     html: `
       <p class="texto-tenue">${pendientes.length ? `Le ${pendientes.length === 1 ? 'queda 1 destino' : `quedan ${pendientes.length} destinos`} hoy.` : 'No tiene destinos pendientes hoy.'}</p>
-      ${otros.length ? '<button type="button" class="btn btn-contorno" data-op="pasar">Pasarle destinos</button>' : ''}
+      ${otros.length ? '<button type="button" class="opcion-lista" data-op="pasar"><span><strong>Pasarle destinos</strong><span>Tildás los de los demás que se lleva</span></span></button>' : ''}
+      <button type="button" class="opcion-lista" data-op="salida"><span><strong>Hora y punto de salida</strong><span>${esc(textoSalida(equipo, vuelta, uid))}</span></span></button>
+      <button type="button" class="opcion-lista" data-op="carga"><span><strong>Vehículo y carga de hoy</strong><span>En qué sale y qué mercadería no lleva</span></span></button>
       <button type="button" class="btn btn-peligro" data-op="sacar">No sale hoy</button>
       <span class="texto-tenue">${
         pendientes.length && otros.length
@@ -392,6 +394,16 @@ export function abrirOpcionesFletero({ ctx, fecha, vuelta, uid }) {
     if (b.dataset.op === 'pasar') {
       hoja.cerrar();
       abrirPasarVarios({ ctx, fecha, vuelta, hacia: uid });
+      return;
+    }
+    if (b.dataset.op === 'salida') {
+      hoja.cerrar();
+      editarSalida({ ctx, fecha, vuelta, fletero: f });
+      return;
+    }
+    if (b.dataset.op === 'carga') {
+      hoja.cerrar();
+      editarCargaDelDia({ equipo, fecha, vuelta, fletero: f });
       return;
     }
     if (!otros.length) {
@@ -439,4 +451,112 @@ async function sacarDelDia({ equipo, fecha, vuelta, uid, otros, nombre }) {
   } catch (err) {
     aviso(`Los destinos ya pasaron, pero no se pudieron recalcular los horarios. ${mensajeError(err)}`);
   }
+}
+
+/* Texto corto: "Sale 14:30 desde Don Bosco 1200" */
+function textoSalida(equipo, vuelta, uid) {
+  const m = (equipo.miembros && equipo.miembros[uid]) || {};
+  const hora = vuelta && vuelta.salidaDe && vuelta.salidaDe[uid];
+  const desde = (m.base && m.base.direccion) || (equipo.base && `${equipo.base.direccion} (el del equipo)`) || 'sin punto de salida';
+  return `${hora ? `Sale ${hora} desde ` : 'Sale desde '}${desde}`;
+}
+
+/* ---------- Hora y punto de salida de un fletero (hoy) ---------- */
+export function editarSalida({ ctx, fecha, vuelta, fletero: f }) {
+  const equipo = ctx.equipo;
+  const m = (equipo.miembros && equipo.miembros[f.uid]) || {};
+  let baseNueva = null;
+  const hora = (vuelta && vuelta.salidaDe && vuelta.salidaDe[f.uid]) || (fecha === fechaISO() ? horaAhora() : '');
+  const hoja = abrirHoja({
+    titulo: `Salida de ${f.nombre}`,
+    html: `
+      ${htmlBuscador('es-base', 'Sale desde', 'Dirección o lugar de salida')}
+      <span class="texto-tenue">Ahora: ${esc((m.base && m.base.direccion) || (equipo.base ? `el punto del equipo (${equipo.base.direccion})` : 'sin cargar'))}.</span>
+      ${m.base ? '<button type="button" class="link" id="es-equipo">Que salga del punto del equipo</button>' : ''}
+      <div class="campo"><label for="es-hora">Hora de salida (hoy)</label>
+        <span class="fila-boton"><input type="time" id="es-hora" class="input input-hora" value="${esc(hora)}"><button type="button" class="chip" id="es-ahora">Ahora</button></span>
+      </div>
+      <button type="button" class="btn btn-primario" id="es-guardar">Guardar</button>`
+  });
+  const el = hoja.el;
+  let alEquipo = false;
+  crearBuscador(el.querySelector('#es-base'), {
+    foco: () => equipo.base,
+    alElegir: (r) => {
+      baseNueva = { direccion: r.nombre ? [r.nombre, r.direccion].filter(Boolean).join(' · ') : r.direccion, lat: r.lat, lng: r.lng };
+      el.querySelector('#es-base').value = baseNueva.direccion;
+      alEquipo = false;
+    }
+  });
+  const delEquipo = el.querySelector('#es-equipo');
+  if (delEquipo)
+    delEquipo.addEventListener('click', () => {
+      alEquipo = true;
+      baseNueva = null;
+      el.querySelector('#es-base').value = 'Punto del equipo';
+    });
+  el.querySelector('#es-ahora').addEventListener('click', () => {
+    el.querySelector('#es-hora').value = horaAhora();
+  });
+  let guardando = false;
+  el.querySelector('#es-guardar').addEventListener('click', async () => {
+    if (guardando) return;
+    guardando = true;
+    const nuevaHora = el.querySelector('#es-hora').value;
+    try {
+      if (baseNueva || alEquipo) await actualizarMiembro(equipo.id, f.uid, { base: alEquipo ? null : baseNueva });
+      const cambioHora = nuevaHora && nuevaHora !== ((vuelta && vuelta.salidaDe && vuelta.salidaDe[f.uid]) || '');
+      if (cambioHora) await guardarVuelta(equipo.id, fecha, { salidaDe: { ...((vuelta && vuelta.salidaDe) || {}), [f.uid]: nuevaHora } });
+      hoja.cerrar();
+      const tiene = ((vuelta && vuelta.paradas) || []).some((p) => p.fleteroUid === f.uid && !paradaHecha(p));
+      if (!(vuelta && vuelta.ordenada && tiene && (baseNueva || alEquipo || cambioHora))) {
+        aviso('Salida guardada');
+        return;
+      }
+      // Recalcula sus horarios con la nueva salida, sin cambiarle el orden
+      aviso('Salida guardada. Recalculando sus horarios…');
+      await new Promise((r) => setTimeout(r, 300));
+      const actual = await obtenerVuelta(equipo.id, fecha);
+      const orden = (actual.paradas || [])
+        .filter((p) => p.fleteroUid === f.uid)
+        .sort((a, b) => (a.orden || 0) - (b.orden || 0))
+        .map((p) => p.id);
+      await reordenarFletero({ equipo: ctx.equipo, fecha, vuelta: actual, uid: f.uid, orden: 'manual', ordenManual: orden });
+      aviso(`Listo: horarios de ${f.nombre} recalculados`);
+    } catch (err) {
+      guardando = false;
+      aviso(`No se pudo guardar del todo. ${mensajeError(err)}`);
+    }
+  });
+}
+
+/* ---------- Vehículo y carga de hoy de un fletero ---------- */
+export function editarCargaDelDia({ equipo, fecha, vuelta, fletero: f }) {
+  editarQueLleva({
+    equipo,
+    fleteros: [f],
+    vuelta,
+    guardar: async (noLleva, habitual, vehiculos) => {
+      const delDia = { ...((vuelta && vuelta.noLleva) || {}), ...noLleva };
+      const vehiculoDia = { ...((vuelta && vuelta.vehiculoDia) || {}), ...vehiculos };
+      await guardarVuelta(equipo.id, fecha, { noLleva: delDia, vehiculoDia });
+      if (habitual) {
+        const cambios = {};
+        Object.entries(noLleva).forEach(([uid, lista]) => {
+          cambios[`miembros.${uid}.noLleva`] = lista;
+        });
+        Object.entries(vehiculos).forEach(([uid, tipo]) => {
+          if (tipo) cambios[`miembros.${uid}.gasto.tipo`] = tipo;
+        });
+        await actualizarEquipo(equipo.id, cambios);
+      }
+      const vueltaNueva = { ...(vuelta || {}), noLleva: delDia, vehiculoDia };
+      const malas = ((vuelta && vuelta.paradas) || []).filter((p) => p.fleteroUid === f.uid && !paradaHecha(p) && !puedeLlevar(p, f, vueltaNueva));
+      aviso(
+        malas.length
+          ? `${malas.length === 1 ? '1 destino de' : `${malas.length} destinos de`} ${f.nombre} ya no ${malas.length === 1 ? 'lo puede' : 'los puede'} llevar: quedan marcados en rojo para pasárselos a otro`
+          : 'Guardado'
+      );
+    }
+  });
 }

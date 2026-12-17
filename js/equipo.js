@@ -7,6 +7,7 @@ import { ICONOS, COLORES_FLETERO, esc, iniciales, ordenarAlfa, aviso, confirmar,
 import { elegirZona, textoZona } from './zona.js';
 import { elegirPuntoDeSalida } from './salida.js';
 import { selectorQueLleva } from './cargas.js';
+import { htmlAjustesVuelta, conectarAjustesVuelta, pintarAjustesVuelta } from './ajustesVuelta.js';
 
 const $ = (id) => document.getElementById(id);
 let ctx;
@@ -39,6 +40,11 @@ function pintar() {
   $('modos').classList.toggle('oculto', !ctx.organizador);
 
   $('bloque-ajustes').classList.toggle('oculto', !ctx.organizador);
+  $('bloque-ajustes-vuelta').classList.toggle('oculto', !ctx.organizador);
+  if (!$('aj-volver')) {
+    $('ajustes-vuelta').innerHTML = htmlAjustesVuelta(eq);
+    conectarAjustesVuelta($('ajustes-vuelta'), () => ctx.equipo);
+  } else pintarAjustesVuelta($('ajustes-vuelta'), eq);
   $('txt-zona').textContent = textoZona(eq.zona);
   $('txt-base').textContent = eq.base ? eq.base.direccion : 'Sin cargar';
   $('ayuda-base').classList.toggle('oculto', !enEquipo);

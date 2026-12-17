@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vueltrack">
-  <title>Vueltrack — Armar la vuelta</title>
+  <title>Vueltrack — Preparar la salida</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icono-180.png">
@@ -33,7 +33,7 @@
       </header>
 
       <div class="fila-titulo">
-        <h1 class="titulo">Armar la vuelta</h1>
+        <h1 class="titulo">Preparar la salida</h1>
         <label class="solo-lector" for="fecha">Día de la vuelta</label>
         <input type="date" id="fecha" class="input input-fecha">
       </div>
@@ -92,7 +92,7 @@
       </section>
 
       <section class="seccion">
-        <h2 class="subtitulo">Cómo sale la vuelta</h2>
+        <h2 class="subtitulo">Cómo sale</h2>
         <div class="lista ajustes">
           <button type="button" class="fila" id="btn-base">
             <span>Salgo desde</span>
@@ -109,28 +109,8 @@
             <span>Orden de las paradas</span>
             <strong id="txt-orden">Más conveniente</strong>
           </button>
-          <button type="button" class="fila" id="btn-pausa">
-            <span>Pausa (almuerzo)</span>
-            <strong id="txt-pausa">Sin pausa</strong>
-          </button>
-          <label class="fila interruptor" for="volver">
-            <span>Vuelvo al punto de salida</span>
-            <input type="checkbox" id="volver">
-          </label>
-          <label class="fila" for="demora">
-            <span>Demora por parada</span>
-            <select id="demora" class="input input-hora">
-              <option value="2">2 min</option>
-              <option value="3">3 min</option>
-              <option value="5">5 min</option>
-              <option value="8">8 min</option>
-              <option value="10">10 min</option>
-              <option value="15">15 min</option>
-              <option value="20">20 min</option>
-              <option value="30">30 min</option>
-            </select>
-          </label>
         </div>
+        <p class="texto-tenue">Volver al punto de salida, la demora por parada y la pausa se cambian en Equipo.</p>
       </section>
 
       <div class="seccion">
