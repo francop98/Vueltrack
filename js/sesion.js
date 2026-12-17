@@ -256,26 +256,57 @@ const ICONO_CANDADO =
 const ICONO_SALIR =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H4"/></svg>';
 
-/* Opciones del menú (las mismas en el cajón del celular y en el lateral de la compu) */
-function htmlOpcionesMenu(ctx) {
+/* Opciones del menú (las mismas en el cajón del celular y en el lateral de la compu),
+   agrupadas: [{ clave, titulo, items: html }] */
+function gruposMenu(ctx) {
   const item = (accion, icono, texto, href) =>
     href
       ? `<a class="menu-item" href="${href}">${icono}<span>${esc(texto)}</span></a>`
       : `<button type="button" class="menu-item" data-accion="${accion}">${icono}<span>${esc(texto)}</span></button>`;
   const enEquipo = ctx.organizador && ctx.equipo.modo === 'equipo';
-  return `
-      <span class="menu-grupo">Tu trabajo</span>
+  return [
+    {
+      clave: 'trabajo',
+      titulo: 'Tu trabajo',
+      items: `
       ${enEquipo ? item('', ICONOS.auto, 'Fleteros', '/pages/fleteros.html') : ''}
       ${enEquipo ? item('', ICONO_CAJA, 'Tipos de bultos', '/pages/bultos.html') : ''}
-      ${item('', ICONOS.equipo, ctx.equipo.modo === 'solo' ? 'Modo de trabajo' : 'Equipo', '/pages/equipo.html')}
-      <span class="menu-grupo">Tu cuenta</span>
+      ${item('', ICONOS.equipo, ctx.equipo.modo === 'solo' ? 'Modo de trabajo' : 'Equipo', '/pages/equipo.html')}`
+    },
+    {
+      clave: 'cuenta',
+      titulo: 'Tu cuenta',
+      items: `
       ${item('', ICONOS.cuenta, 'Mi perfil', '/pages/perfil.html')}
       ${ctx.fletero ? item('', ICONOS.auto, 'Mi vehículo', '/pages/vehiculo.html') : ''}
-      ${item('seguridad', ICONO_CANDADO, 'Seguridad')}
-      <span class="menu-grupo">Ayuda</span>
+      ${item('seguridad', ICONO_CANDADO, 'Seguridad')}`
+    },
+    {
+      clave: 'ayuda',
+      titulo: 'Ayuda',
+      items: `
       ${item('guia', ICONOS.ayuda, 'Guía de uso')}
       <a class="menu-item" href="mailto:${CORREO_CONTACTO}?subject=${encodeURIComponent('Consulta sobre Vueltrack')}">${ICONOS.mensaje}<span>Escribinos</span></a>
-      ${estaInstalada() ? '' : item('instalar', ICONOS.descargar, 'Instalar la app')}`;
+      ${estaInstalada() ? '' : item('instalar', ICONOS.descargar, 'Instalar la app')}`
+    }
+  ];
+}
+
+/* Cajón del celular: grupos siempre abiertos */
+function htmlOpcionesMenu(ctx) {
+  return gruposMenu(ctx)
+    .map((g) => `<span class="menu-grupo">${esc(g.titulo)}</span>${g.items}`)
+    .join('');
+}
+
+/* Lateral de la compu: grupos desplegables (se recuerda cuáles quedaron abiertos) */
+const CLAVE_GRUPOS = 'vueltrack_menu_abierto';
+function gruposAbiertos() {
+  try {
+    return JSON.parse(localStorage.getItem(CLAVE_GRUPOS) || '{}');
+  } catch (e) {
+    return {};
+  }
 }
 
 /* Acciones del menú. Devuelve true si la manejó. */
@@ -322,6 +353,12 @@ function pintarLateral(ctx) {
     });
   }
   const principal = nav.querySelector('.nav-inferior-interno');
+  // Secciones fijas arriba; Historial va aparte, en su propia sección
+  const enlaces = principal ? [...principal.querySelectorAll('a')] : [];
+  const esHistorial = (a) => /historial\.html$/.test(a.getAttribute('href') || '');
+  const arriba = enlaces.filter((a) => !esHistorial(a)).map((a) => a.outerHTML).join('');
+  const historial = enlaces.filter(esHistorial).map((a) => a.outerHTML).join('');
+  const abiertos = gruposAbiertos();
   const nombre = ctx.yo.nombre || ctx.usuario.nombre;
   lateral.innerHTML = `
     <a class="marca lateral-marca" href="/" aria-label="Vueltrack, inicio">
@@ -329,8 +366,17 @@ function pintarLateral(ctx) {
       <span class="marca-texto">vuel<span>track</span></span>
     </a>
     ${ctx.equipo.modo === 'equipo' && ctx.equipo.nombre ? `<span class="lateral-equipo">${esc(ctx.equipo.nombre)}</span>` : ''}
-    <nav class="lateral-principal" aria-label="Secciones">${principal ? principal.innerHTML : ''}</nav>
-    ${htmlOpcionesMenu(ctx)}
+    <nav class="lateral-principal" aria-label="Secciones">${arriba}</nav>
+    ${historial ? `<nav class="lateral-principal lateral-solo" aria-label="Historial">${historial}</nav>` : ''}
+    ${gruposMenu(ctx)
+      .map(
+        (g) => `
+      <details class="lateral-grupo" data-grupo="${g.clave}" ${(abiertos[g.clave] ?? g.clave === 'trabajo') ? 'open' : ''}>
+        <summary>${esc(g.titulo)}<span class="lateral-flecha" aria-hidden="true"></span></summary>
+        <div class="lateral-grupo-items">${g.items}</div>
+      </details>`
+      )
+      .join('')}
     <div class="lateral-pie">
       <div class="lateral-usuario">
         <span class="iniciales redondo">${esc(iniciales(nombre))}</span>
@@ -342,6 +388,17 @@ function pintarLateral(ctx) {
       <button type="button" class="menu-item" data-accion="salir">${ICONO_SALIR}<span>Cerrar sesión</span></button>
       <span class="texto-tenue lateral-version">Vueltrack v${esc(VERSION_APP)}</span>
     </div>`;
+  lateral.querySelectorAll('.lateral-grupo').forEach((d) =>
+    d.addEventListener('toggle', () => {
+      const estado = gruposAbiertos();
+      estado[d.dataset.grupo] = d.open;
+      try {
+        localStorage.setItem(CLAVE_GRUPOS, JSON.stringify(estado));
+      } catch (e) {
+        /* sin almacenamiento */
+      }
+    })
+  );
 }
 
 export function abrirMenu(ctx) {

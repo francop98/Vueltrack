@@ -1,4 +1,4 @@
-# Vueltrack v9.6
+# Vueltrack v9.7
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,11 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v9.7
+- **Menú lateral (compu)**: Inicio, Armar y Clientes fijos arriba; Historial en su propia sección; "Tu trabajo", "Tu cuenta" y "Ayuda" se despliegan (se recuerda cuáles dejaste abiertos). Más aire entre íconos, iniciales y nombre.
+- **Inicio · "Salen hoy"**: tarjeta compacta con los fleteros del día (color, nombre y cuántos destinos les quedan) y "+ Sumar fletero". Tocando un fletero le pasás destinos; "Pasar destinos" arriba a la derecha.
+- **Sumar fletero**: cada fletero del equipo se ve con su nombre y un botón chico "Sumar" (antes se veía un "+" gigante que tapaba el nombre).
 
 ### v9.6
 - **Fletero habitual, sin obligar días**: en cada cliente, "Fletero habitual" + "¿Cuándo va?": *Cuando lo pido* (no aparece solo; cuando lo cargás se le asigna a ese fletero si sale y puede llevarlo), *Días marcados* o *Todos los días*. Los que ya tenías sin días quedan en "Cuando lo pido" (antes contaban como todos los días).

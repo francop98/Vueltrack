@@ -133,7 +133,7 @@ function pintar() {
   mostrar('btn-agregar-destino', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
   // Se suma otro fletero en el día: sumarlo y pasarle destinos de los demás
   mostrar('acciones-fleteros', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
-  mostrar('btn-pasar-varios', salenHoy().length > 1);
+  pintarSalenHoy(todos);
 
   const r = resumen(grupos);
   $('st-paradas').textContent = r.hechas ? `${r.hechas}/${r.paradas}` : r.paradas;
@@ -517,7 +517,30 @@ function salenHoy() {
   return activosDelDia(vuelta, fleterosDelEquipo(ctx.equipo).filter((f) => !f.temporal || f.temporal === fecha));
 }
 
-$('btn-sumar-fletero').addEventListener('click', () => {
+/* Tarjeta "Salen hoy": quiénes salen, cuántos destinos les quedan y + Sumar */
+function pintarSalenHoy(todos) {
+  const salen = salenHoy();
+  const quedan = new Map(todos.map((g) => [g.uid, g.paradas.filter((p) => !p.hecha).length]));
+  $('chips-salen-hoy').innerHTML =
+    salen
+      .map(
+        (f) =>
+          `<button type="button" class="chip chip-fletero-hoy" data-pasar-a="${esc(f.uid)}" aria-label="Pasarle destinos a ${esc(f.nombre)}"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}<span class="chip-cuenta">${quedan.get(f.uid) || 0}</span></button>`
+      )
+      .join('') + '<button type="button" class="chip punteado chip-sumar" id="btn-sumar-fletero"><span aria-hidden="true">+</span> Sumar fletero</button>';
+  mostrar('btn-pasar-varios', salen.length > 1);
+}
+
+$('chips-salen-hoy').addEventListener('click', (e) => {
+  if (e.target.closest('#btn-sumar-fletero')) {
+    sumarFleteroHoy();
+    return;
+  }
+  const b = e.target.closest('[data-pasar-a]');
+  if (b && salenHoy().length > 1) abrirPasarVarios({ ctx, fecha, vuelta, hacia: b.dataset.pasarA });
+});
+
+function sumarFleteroHoy() {
   abrirSumarFletero({
     ctx,
     fecha,
@@ -529,7 +552,7 @@ $('btn-sumar-fletero').addEventListener('click', () => {
       abrirPasarVarios({ ctx, fecha, vuelta, hacia: uid, nombreNuevo: f ? f.nombre : 'el nuevo fletero' });
     }
   });
-});
+}
 
 $('btn-pasar-varios').addEventListener('click', () => {
   // Si se está mirando la vuelta de un fletero, se le pasan destinos a él

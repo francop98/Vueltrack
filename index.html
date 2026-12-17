@@ -39,7 +39,7 @@
   <script src="/js/splash.js"></script>
 
   <div class="app">
-    <main class="contenido" id="principal" data-version="9.6">
+    <main class="contenido" id="principal" data-version="9.7">
       <header class="barra-sup">
         <div class="barra-izq">
           <button type="button" class="btn-icono" id="btn-menu" aria-label="Abrir menú" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -62,13 +62,13 @@
         <span class="mas" aria-hidden="true">+</span>Agregar destino
       </button>
 
-      <div class="grilla-2 siempre oculto" id="acciones-fleteros">
-        <button type="button" class="btn btn-contorno" id="btn-sumar-fletero"><span class="mas" aria-hidden="true">+</span>Sumar fletero</button>
-        <button type="button" class="btn btn-contorno oculto" id="btn-pasar-varios">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg>
-          Pasar varios
-        </button>
-      </div>
+      <section class="salen-hoy oculto" id="acciones-fleteros" aria-label="Fleteros que salen hoy">
+        <div class="salen-hoy-cabecera">
+          <span class="etiqueta-campo">Salen hoy</span>
+          <button type="button" class="link oculto" id="btn-pasar-varios">Pasar destinos</button>
+        </div>
+        <div class="chips" id="chips-salen-hoy"></div>
+      </section>
 
       <div class="chips desplazable oculto" id="filtro" role="group" aria-label="Ver la vuelta de"></div>
 

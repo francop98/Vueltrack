@@ -2562,11 +2562,12 @@ button.etiqueta-tipo {
   }
 
   .lateral-marca {
-    padding: 0 10px 6px;
+    padding: 0 12px 4px;
+    gap: 10px;
   }
 
   .lateral-equipo {
-    padding: 4px 10px 14px;
+    padding: 6px 12px 16px;
     color: var(--tenue);
     font-size: 13px;
     font-weight: 600;
@@ -2617,26 +2618,96 @@ button.etiqueta-tipo {
   .lateral .menu-item {
     min-height: 40px;
     font-size: 14px;
+    gap: 14px;
+    padding: 0 12px;
+  }
+
+  /* Historial: sección aparte, sola */
+  .lateral-solo {
+    margin-top: 2px;
+  }
+
+  /* Grupos desplegables */
+  .lateral-grupo {
+    border-bottom: 1px solid var(--linea-suave);
+  }
+
+  .lateral-grupo > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--tenue);
+  }
+
+  .lateral-grupo > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .lateral-grupo > summary:hover {
+    color: var(--tinta);
+    background: var(--superficie-2);
+  }
+
+  .lateral-flecha {
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    margin-top: -4px;
+    transition: transform 0.15s;
+  }
+
+  .lateral-grupo[open] .lateral-flecha {
+    transform: rotate(-135deg);
+    margin-top: 4px;
+  }
+
+  .lateral-grupo-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 10px;
   }
 
   .lateral-pie {
     margin-top: auto;
-    padding-top: 12px;
+    padding-top: 14px;
     border-top: 1px solid var(--linea);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
 
   .lateral-usuario {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 10px 6px;
+    gap: 14px;
+    padding: 4px 12px 8px;
     min-width: 0;
   }
 
+  .lateral-usuario .iniciales {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+  }
+
   .lateral-usuario .titulo-bloque {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
   }
 
@@ -2648,7 +2719,72 @@ button.etiqueta-tipo {
   }
 
   .lateral-version {
-    padding: 0 10px;
+    padding: 0 12px;
     font-size: 12px;
   }
+}
+
+/* ---------- Inicio: "Salen hoy" (fleteros del día + Sumar fletero) ---------- */
+.salen-hoy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  padding: 12px 14px;
+}
+
+.salen-hoy-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.salen-hoy-cabecera .link {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chip-fletero-hoy {
+  gap: 7px;
+  font-weight: 700;
+}
+
+.chip-cuenta {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--superficie-3);
+  color: var(--tenue);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chip-sumar {
+  color: var(--acento-suave-texto);
+  border-color: var(--acento);
+  font-weight: 700;
+}
+
+/* Hoja "Sumar fletero": cada fletero con un botón chico */
+.fila-sumar .fila-titulo-texto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-accion {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--acento-suave);
+  color: var(--acento-suave-texto);
+  font-size: 13px;
+  font-weight: 800;
 }

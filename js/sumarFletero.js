@@ -13,7 +13,7 @@ import { activosDelDia, redistribuirPorZona } from './asignar.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { etiquetaTipo } from './tipoParada.js';
-import { ICONOS, esc, abrirHoja, aviso, confirmar, botonCargando } from './ui.js';
+import { esc, abrirHoja, aviso, confirmar, botonCargando } from './ui.js';
 
 // Los fleteros "solo por un día" cuentan únicamente ese día
 const delDia = (equipo, fecha) => fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha);
@@ -35,11 +35,12 @@ export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
         <div class="lista">${libres
           .map(
             (f) => `
-          <button type="button" class="fila" data-uid="${esc(f.uid)}">
-            <i class="punto" style="background:${esc(f.color)}"></i>
-            <span class="fila-cuerpo"><span class="fila-titulo-texto">${esc(f.nombre)}</span>
-            <span class="fila-detalle">${f.externo ? 'Sin app' : 'Usa la app'}</span></span>
-            ${ICONOS.mas}
+          <button type="button" class="fila fila-sumar" data-uid="${esc(f.uid)}">
+            <span class="fila-cuerpo">
+              <span class="fila-titulo-texto"><i class="punto" style="background:${esc(f.color)}"></i> ${esc(f.nombre)}</span>
+              <span class="fila-detalle">${f.externo ? 'Sin app' : 'Usa la app'}</span>
+            </span>
+            <span class="chip-accion">Sumar</span>
           </button>`
           )
           .join('')}</div>
@@ -59,7 +60,7 @@ export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
         <span><strong>Fletero frecuente</strong><br><span class="texto-tenue">Queda guardado para los próximos días. Si no, es solo por hoy.</span></span>
         <input type="checkbox" id="sf-frecuente">
       </label>
-      <button type="button" class="btn btn-primario btn-grande" id="sf-sumar">Sumar y elegir sus destinos</button>`
+      <button type="button" class="btn btn-primario" id="sf-sumar">Sumar y elegir sus destinos</button>`
   });
   const el = hoja.el;
   let listo = false;
