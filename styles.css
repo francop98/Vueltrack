@@ -2846,3 +2846,55 @@ button.etiqueta-tipo {
 .tarjeta-destacada > .btn[data-accion='no'] {
   width: 100%;
 }
+
+/* Inicio: "Toda la vuelta" y el recorrido por WhatsApp, debajo de Reordenar / Editar vuelta */
+.botonera-vuelta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .botonera-vuelta {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+/* Computadora: botones más medidos (en pantalla grande se veían demasiado gruesos) */
+@media (min-width: 960px) {
+  .btn {
+    min-height: 42px;
+  }
+
+  .btn-grande {
+    min-height: 48px;
+    font-size: 15px;
+  }
+
+  .accion-destino {
+    min-height: 62px;
+  }
+
+  .selector-tipo button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .botones-hecho .btn,
+  .tarjeta-destacada > .btn[data-accion='no'] {
+    min-height: 44px;
+  }
+
+  /* Los avisos, centrados en el contenido (al lado del menú lateral) */
+  body:has(#nav) .aviso {
+    left: calc(50% + 132px);
+  }
+}
+
+/* Chip punteado elegido (ej.: "+ Uno nuevo") */
+.chip.punteado.activo {
+  border-style: solid;
+  border-color: var(--acento);
+  background: var(--acento-suave);
+  color: var(--acento-suave-texto);
+}

@@ -9,24 +9,30 @@
       por zona. Si la vuelta estaba ordenada, se recalcula la ruta
       del que recibe y la de los que le pasaron destinos.
    ========================================================= */
-import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo } from './datos.js';
+import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo, actualizarMiembro } from './datos.js';
+import { crearBuscador, htmlBuscador } from './buscador.js';
 import { paradaHecha } from './vuelta.js';
 import { activosDelDia, redistribuirPorZona, asignarPendientes } from './asignar.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { etiquetaTipo } from './tipoParada.js';
-import { esc, abrirHoja, aviso, confirmar, botonCargando } from './ui.js';
+import { esc, abrirHoja, aviso, confirmar, botonCargando, fechaISO, horaAhora } from './ui.js';
 
 // Los fleteros "solo por un día" cuentan únicamente ese día
 const delDia = (equipo, fecha) => fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha);
 
-/* ---------- 1. Sumar fletero ---------- */
+/* ---------- 1. Sumar fletero ----------
+   Se elige uno del equipo o se carga uno nuevo, y se dice de dónde y a qué hora sale hoy.
+   - Sale desde: queda guardado como su punto de salida (para hoy y los próximos días).
+   - Hora: solo para la vuelta de ese día (vuelta.salidaDe[uid]). */
 export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
   const equipo = ctx.equipo;
   const salen = activosDelDia(vuelta, delDia(equipo, fecha));
   const uidsSalen = new Set(salen.map((f) => f.uid));
   const libres = delDia(equipo, fecha).filter((f) => !uidsSalen.has(f.uid));
   const solo = equipo.modo === 'solo';
+  let elegido = null; // uid de un fletero del equipo; null = uno nuevo
+  let baseNueva = null; // { direccion, lat, lng } si se eligió otro punto de salida
 
   const hoja = abrirHoja({
     titulo: 'Sumar fletero hoy',
@@ -34,66 +40,110 @@ export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
       ${
         libres.length
           ? `<span class="etiqueta-campo">De tu equipo</span>
-        <div class="lista">${libres
+        <div class="chips" id="sf-libres">${libres
           .map(
-            (f) => `
-          <button type="button" class="fila fila-sumar" data-uid="${esc(f.uid)}">
-            <span class="fila-cuerpo">
-              <span class="fila-titulo-texto"><i class="punto" style="background:${esc(f.color)}"></i> ${esc(f.nombre)}</span>
-              <span class="fila-detalle">${f.externo ? 'Sin app' : 'Usa la app'}</span>
-            </span>
-            <span class="chip-accion">Sumar</span>
-          </button>`
+            (f) =>
+              `<button type="button" class="chip" data-uid="${esc(f.uid)}" aria-pressed="false"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}${f.externo ? ' (sin app)' : ''}</button>`
           )
-          .join('')}</div>
-        <span class="etiqueta-campo">O uno nuevo</span>`
+          .join('')}<button type="button" class="chip punteado activo" data-uid="" aria-pressed="true">+ Uno nuevo</button></div>`
           : ''
       }
-      ${
-        solo
-          ? `<div class="campo"><label for="sf-equipo">Nombre de tu equipo o empresa</label>
-        <input id="sf-equipo" placeholder="Ej.: Transportes del Sur">
-        <span class="texto-tenue">Al sumar fleteros pasás a trabajar en equipo.</span></div>`
-          : ''
-      }
-      <div class="campo"><label for="sf-nombre">Nombre</label><input id="sf-nombre" placeholder="Nombre del fletero" autocomplete="off"></div>
-      <div class="campo"><label for="sf-tel">Celular (opcional)</label><input id="sf-tel" type="tel" inputmode="tel" placeholder="Celular"></div>
-      <label class="interruptor tarjeta" for="sf-frecuente">
-        <span><strong>Fletero frecuente</strong><br><span class="texto-tenue">Queda guardado para los próximos días. Si no, es solo por hoy.</span></span>
-        <input type="checkbox" id="sf-frecuente">
-      </label>
+      <div class="seccion" id="sf-nuevo">
+        ${
+          solo
+            ? `<div class="campo"><label for="sf-equipo">Nombre de tu equipo o empresa</label>
+          <input id="sf-equipo" placeholder="Ej.: Transportes del Sur">
+          <span class="texto-tenue">Al sumar fleteros pasás a trabajar en equipo.</span></div>`
+            : ''
+        }
+        <div class="grilla-2 siempre">
+          <div class="campo"><label for="sf-nombre">Nombre</label><input id="sf-nombre" placeholder="Nombre del fletero" autocomplete="off"></div>
+          <div class="campo"><label for="sf-tel">Celular (opcional)</label><input id="sf-tel" type="tel" inputmode="tel" placeholder="Celular"></div>
+        </div>
+        <label class="interruptor tarjeta" for="sf-frecuente">
+          <span><strong>Fletero frecuente</strong><br><span class="texto-tenue">Queda guardado para los próximos días. Si no, es solo por hoy.</span></span>
+          <input type="checkbox" id="sf-frecuente">
+        </label>
+      </div>
+      <div class="tarjeta seccion">
+        ${htmlBuscador('sf-base', 'Sale desde', 'Dirección o lugar de salida')}
+        <span class="texto-tenue" id="sf-base-actual"></span>
+        <div class="campo"><label for="sf-hora">Hora de salida</label>
+          <span class="fila-boton"><input type="time" id="sf-hora" class="input input-hora" value="${fecha === fechaISO() ? horaAhora() : (equipo.ajustes && equipo.ajustes.salida) || '08:00'}"><button type="button" class="chip" id="sf-ahora">Ahora</button></span>
+        </div>
+      </div>
       <button type="button" class="btn btn-primario" id="sf-sumar">Sumar y elegir sus destinos</button>`
   });
   const el = hoja.el;
   let listo = false;
 
+  // Punto de salida actual del elegido (o el del equipo)
+  const pintarBase = () => {
+    const m = elegido && equipo.miembros && equipo.miembros[elegido];
+    const actual = baseNueva || (m && m.base) || null;
+    el.querySelector('#sf-base-actual').textContent = baseNueva
+      ? ''
+      : actual
+        ? `Ahora: ${actual.direccion}. Buscá otra si hoy sale de otro lado.`
+        : `Si no elegís, sale del punto del equipo${equipo.base ? ` (${equipo.base.direccion})` : ''}.`;
+  };
+  crearBuscador(el.querySelector('#sf-base'), {
+    foco: () => equipo.base,
+    alElegir: (r) => {
+      baseNueva = { direccion: r.nombre ? [r.nombre, r.direccion].filter(Boolean).join(' · ') : r.direccion, lat: r.lat, lng: r.lng };
+      el.querySelector('#sf-base').value = baseNueva.direccion;
+      pintarBase();
+    }
+  });
+  pintarBase();
+  el.querySelector('#sf-ahora').addEventListener('click', () => {
+    el.querySelector('#sf-hora').value = horaAhora();
+  });
+
+  const caja = el.querySelector('#sf-libres');
+  if (caja) {
+    caja.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-uid]');
+      if (!b) return;
+      elegido = b.dataset.uid || null;
+      caja.querySelectorAll('[data-uid]').forEach((x) => {
+        x.classList.toggle('activo', x === b);
+        x.setAttribute('aria-pressed', x === b);
+      });
+      el.querySelector('#sf-nuevo').classList.toggle('oculto', !!elegido);
+      pintarBase();
+    });
+  }
+
   const sumar = async (uid, nombre) => {
-    // Sale hoy junto con los que ya salían
+    const hora = el.querySelector('#sf-hora').value;
+    if (baseNueva) await actualizarMiembro(equipo.id, uid, { base: baseNueva });
+    // Sale hoy junto con los que ya salían, a su hora
     const uids = [...new Set([...salen.map((f) => f.uid), uid])];
-    await guardarVuelta(equipo.id, fecha, { activos: uids });
+    const cambios = { activos: uids };
+    if (hora) cambios.salidaDe = { ...((vuelta && vuelta.salidaDe) || {}), [uid]: hora };
+    await guardarVuelta(equipo.id, fecha, cambios);
     hoja.cerrar();
-    aviso(`${nombre} sale hoy`);
+    aviso(`${nombre} sale hoy${hora ? ` a las ${hora}` : ''}`);
     if (alSumar) alSumar(uid);
   };
 
-  el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-uid]');
-    if (!b || listo) return;
-    listo = true;
-    const f = libres.find((x) => x.uid === b.dataset.uid);
-    try {
-      await sumar(f.uid, f.nombre);
-    } catch (err) {
-      listo = false;
-      aviso('No se pudo sumar. Revisá la conexión.');
-    }
-  });
-
   el.querySelector('#sf-sumar').addEventListener('click', async () => {
     if (listo) return;
+    if (elegido) {
+      listo = true;
+      const f = libres.find((x) => x.uid === elegido);
+      try {
+        await sumar(f.uid, f.nombre);
+      } catch (err) {
+        listo = false;
+        aviso('No se pudo sumar. Revisá la conexión.');
+      }
+      return;
+    }
     const nombre = el.querySelector('#sf-nombre').value.trim();
     if (!nombre) {
-      aviso('Escribí el nombre del fletero');
+      aviso(libres.length ? 'Elegí uno del equipo o escribí el nombre del nuevo' : 'Escribí el nombre del fletero');
       el.querySelector('#sf-nombre').focus();
       return;
     }
@@ -121,9 +171,6 @@ export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
       listo = false;
       aviso('No se pudo sumar. Revisá la conexión.');
     }
-  });
-  el.querySelector('#sf-nombre').addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') el.querySelector('#sf-sumar').click();
   });
 }
 

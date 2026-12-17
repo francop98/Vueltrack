@@ -220,7 +220,11 @@ export async function reordenarFletero({ equipo, fecha, vuelta, uid, orden, desd
   }
   const pendientes = suyas.filter((p) => !paradaHecha(p));
   if (!pendientes.length) return { sinAsignar: 0, llegaTarde: 0 };
-  const salida = fecha === fechaISO() ? horaAhora(1) : horaDeSalida(vuelta, equipo, fecha);
+  // Hora propia de ese fletero para ese día (si se sumó con hora); hoy nunca antes de ahora
+  const propia = vuelta && vuelta.salidaDe && vuelta.salidaDe[uid];
+  const ahora = horaAhora(1);
+  const salida =
+    fecha === fechaISO() ? (propia && propia > ahora ? propia : ahora) : propia || horaDeSalida(vuelta, equipo, fecha);
   const calculo = await calcularVuelta({
     equipo,
     fecha,

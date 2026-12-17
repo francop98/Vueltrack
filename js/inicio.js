@@ -240,15 +240,7 @@ function pintarProxima(grupos) {
       </div>
     </a>
     <div class="botonera-destino">
-      ${
-        pendientes.length > 1
-          ? `<a class="btn btn-primario" href="${linkGoogleMapsVuelta(pendientes)}" target="_blank" rel="noopener">${ICONOS.navegar}Toda la vuelta${
-              pendientes.length > PARADAS_POR_TRAMO ? ` (${PARADAS_POR_TRAMO} de ${pendientes.length})` : ''
-            }</a>`
-          : ''
-      }
-      ${htmlBotonRecorrido(fleteroDe(grupo.uid), pendientes, esMia, 'btn btn-contorno')}
-      ${htmlBotonMaps(p, `btn ${pendientes.length > 1 ? 'btn-oscuro' : 'btn-primario'}`)}
+      ${htmlBotonMaps(p, 'btn btn-oscuro')}
       ${htmlBotonDestinoWhatsApp(p, esMia ? '' : (fleteroDe(grupo.uid) || {}).telefono || '', 'btn btn-oscuro')}
     </div>
     ${
@@ -257,11 +249,7 @@ function pintarProxima(grupos) {
         : ''
     }
     ${esMia ? `<a class="btn btn-oscuro" href="/pages/manejo.html">${ICONOS.auto}Modo manejo</a>` : ''}
-    ${
-      pendientes.length > PARADAS_POR_TRAMO
-        ? `<span class="tenue texto-chico">Google Maps navega hasta ${PARADAS_POR_TRAMO} paradas por vez. Al terminar ese tramo, volvé a tocar “Toda la vuelta”.</span>`
-        : ''
-    }`;
+`;
 }
 
 function filaParada(p) {
@@ -734,17 +722,32 @@ function pintarListas(grupos) {
     .map(
       (g) => `
       ${grupos.length > 1 ? `<span class="letra-grupo"><i class="punto" style="background:${esc(g.color)}"></i> ${esc(g.nombre)}</span>` : ''}
-      ${
-        ctx.organizador && externos.has(g.uid) && g.paradas.some((p) => !p.hecha)
-          ? htmlBotonRecorrido(fleteroDe(g.uid), g.paradas.filter((p) => !p.hecha), false)
-          : ''
-      }
+      ${botonesVuelta(g)}
       ${listaDelGrupo(g)}`
     )
     .join('');
 }
 
 /* Solo las pendientes: al marcarlas hechas pasan a "Hechas hoy", más abajo */
+/* Debajo de Reordenar / Editar vuelta: "Toda la vuelta" y el recorrido por WhatsApp de cada fletero */
+function botonesVuelta(g) {
+  const pendientes = g.paradas.filter((p) => !p.hecha);
+  if (!pendientes.length) return '';
+  const propia = g.uid === ctx.user.uid;
+  return `
+    <div class="botonera-vuelta">
+      <a class="btn btn-primario" href="${linkGoogleMapsVuelta(pendientes)}" target="_blank" rel="noopener">${ICONOS.navegar}Toda la vuelta${
+        pendientes.length > PARADAS_POR_TRAMO ? ` (${PARADAS_POR_TRAMO} de ${pendientes.length})` : ''
+      }</a>
+      ${ctx.organizador && !propia ? htmlBotonRecorrido(fleteroDe(g.uid), pendientes, false, 'btn btn-contorno') : ''}
+    </div>
+    ${
+      pendientes.length > PARADAS_POR_TRAMO
+        ? `<span class="tenue texto-chico">Google Maps navega hasta ${PARADAS_POR_TRAMO} paradas por vez. Al terminar ese tramo, volvé a tocar “Toda la vuelta”.</span>`
+        : ''
+    }`;
+}
+
 function listaDelGrupo(g) {
   const pendientes = g.paradas.filter((p) => !p.hecha);
   return pendientes.length
@@ -832,11 +835,8 @@ let relojFoto = null;
 function cargarLeaflet() {
   if (typeof L !== 'undefined') return Promise.resolve();
   if (leaflet) return leaflet;
+  // El estilo del mapa ya viene en la página; acá solo falta el código
   leaflet = new Promise((resolver, rechazar) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-    document.head.appendChild(css);
     const js = document.createElement('script');
     js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
     js.onload = resolver;
@@ -857,7 +857,12 @@ async function pintarMapaInicio(ajustar = true) {
     return;
   }
   const primera = !mapaInicio;
-  if (!mapaInicio) mapaInicio = crearMapa($('mapa-inicio'), { centro: ctx.equipo.base || undefined });
+  // Se crea recién con el desplegable abierto y ya dibujado (si no, el mapa toma un tamaño equivocado)
+  if (!mapaInicio) {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    mapaInicio = crearMapa($('mapa-inicio'), { centro: ctx.equipo.base || undefined });
+  }
+  mapaInicio.invalidateSize();
   pintarVuelta(mapaInicio, {
     base: ctx.equipo.base,
     grupos: gruposMapa,

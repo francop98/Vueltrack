@@ -1,4 +1,4 @@
-# Vueltrack v9.8
+# Vueltrack v9.9
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,12 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v9.9
+- **Inicio**: "Toda la vuelta" y "Mandarle el recorrido a X por WhatsApp" van debajo de Reordenar / Editar vuelta (uno por fletero). En la próxima parada quedan solo Buscar en Maps, Mandar este destino por WhatsApp, Entregado/Retirado y Todavía no se pudo.
+- **Mapa de Inicio arreglado**: al abrirlo se veían flechas gigantes porque el estilo del mapa llegaba tarde. Ahora el estilo viene con la página y el mapa se arma recién con el desplegable abierto.
+- **Computadora**: botones un poco más chicos y avisos centrados al lado del menú.
+- **Sumar fletero con salida**: al sumarlo se elige de dónde sale (queda como su punto de salida) y a qué hora sale ese día. Su ruta se arma desde ese punto y a esa hora (si la hora ya pasó, desde ahora).
 
 ### v9.8
 - **Inicio · "Salen hoy"**: tocando un fletero aparecen "Pasarle destinos" y **"No sale hoy"**. Con "No sale hoy" se saca de la vuelta del día (no del equipo): sus destinos pendientes se reparten por zona entre los demás y, si la vuelta estaba ordenada, se recalculan sus rutas. Lo que ya hizo queda en el historial.
