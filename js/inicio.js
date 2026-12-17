@@ -4,7 +4,8 @@
    y la lista de paradas (lo que antes era la pantalla Hoy).
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
-import { escucharVuelta, fleterosDelEquipo } from './datos.js';
+import { escucharVuelta, fleterosDelEquipo, escucharClientes } from './datos.js';
+import { fijosPendientes, htmlBotonFijos, cargarFijos } from './fijos.js';
 import { gruposDeVuelta, resumen, paradasSinOrdenar, textoHorario, paradaHecha } from './vuelta.js';
 import { conectarAviso, textoResultado, marcarHecho, marcarEstado, htmlBotonesHecho } from './estados.js';
 import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
@@ -74,6 +75,26 @@ pintarCompartir();
 escucharVuelta(ctx.equipo.id, fecha, (v) => {
   vuelta = conCambiosLocales(v);
   pintar();
+  pintarFijos();
+});
+
+/* ---------- Destinos fijos del día (quien organiza): un toque ---------- */
+let clientesEquipo = [];
+let fijosHoy = [];
+function pintarFijos() {
+  fijosHoy = ctx.organizador && ctx.equipo.modo === 'equipo' ? fijosPendientes({ equipo: ctx.equipo, clientes: clientesEquipo, vuelta, fecha }) : [];
+  $('caja-fijos').innerHTML = htmlBotonFijos(ctx.equipo, fijosHoy);
+  $('caja-fijos').classList.toggle('oculto', !fijosHoy.length);
+}
+if (ctx.organizador && ctx.equipo.modo === 'equipo') {
+  escucharClientes(ctx.equipo.id, (lista) => {
+    clientesEquipo = lista;
+    pintarFijos();
+  });
+}
+$('caja-fijos').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-cargar-fijos]')) return;
+  cargarFijos({ equipo: ctx.equipo, fecha, vuelta, fijos: fijosHoy });
 });
 
 function mostrar(id, si) {

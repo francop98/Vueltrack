@@ -25,6 +25,7 @@ import { buscarDirecciones } from './rutas.js';
 import { activosDelDia, asignarPendientes, redistribuirPorZona, incompatibles } from './asignar.js';
 import { editarQueLleva, puedeLlevar, noLlevaDelDia, selectorQueLleva, vehiculoDelDia, tipoVehiculo, motivoNoLleva, textoBultos, textoMinimo } from './cargas.js';
 import { insertarEnRutas } from './agregarDestino.js';
+import { fijosPendientes, htmlBotonFijos, cargarFijos } from './fijos.js';
 import { direccionesFrecuentes, agregarFrecuente, descartarFrecuente } from './frecuentes.js';
 import {
   ICONOS,
@@ -122,6 +123,7 @@ $('lista-frecuentes').addEventListener('click', async (e) => {
 escucharClientes(ctx.equipo.id, (lista) => {
   clientes = ordenarAlfa(lista);
   pintarClientes();
+  pintarFijos();
   if (!frecuentesBuscadas) buscarFrecuentes();
 });
 
@@ -133,8 +135,21 @@ function escucharDia() {
     pintarParadas();
     pintarAjustes();
     pintarClientes();
+    pintarFijos();
   });
 }
+
+/* ---------- Destinos fijos: un toque y quedan cargados con su fletero ---------- */
+let fijosHoy = [];
+function pintarFijos() {
+  fijosHoy = ctx.organizador ? fijosPendientes({ equipo: ctx.equipo, clientes, vuelta, fecha }) : [];
+  $('caja-fijos').innerHTML = htmlBotonFijos(ctx.equipo, fijosHoy);
+  $('caja-fijos').classList.toggle('oculto', !fijosHoy.length);
+}
+$('caja-fijos').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-cargar-fijos]')) return;
+  cargarFijos({ equipo: ctx.equipo, fecha, vuelta, fijos: fijosHoy });
+});
 
 escucharDia();
 pintarAjustes();

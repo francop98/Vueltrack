@@ -77,11 +77,15 @@ export function conectarZona(raiz, prefijo, alElegir) {
       lista.classList.add('oculto');
       return;
     }
+    let fallo = false;
     try {
       ultimos = await buscarLocalidades(texto, provincia.value);
     } catch (e) {
       ultimos = [];
+      fallo = true;
     }
+    // Se descartan respuestas viejas si el texto cambió mientras se buscaba
+    if (input.value.trim() !== texto) return;
     lista.innerHTML = ultimos.length
       ? ultimos
           .map(
@@ -91,7 +95,9 @@ export function conectarZona(raiz, prefijo, alElegir) {
               )}</span></button>`
           )
           .join('')
-      : '<button type="button" disabled><span class="sug-sec">No encontramos esa localidad. Revisá la provincia.</span></button>';
+      : `<button type="button" disabled><span class="sug-sec">${
+          fallo ? 'No se pudo buscar ahora. Probá de nuevo en un momento.' : 'No encontramos esa localidad. Revisá la provincia.'
+        }</span></button>`;
     lista.classList.remove('oculto');
   }, 300);
 

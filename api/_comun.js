@@ -125,9 +125,11 @@ export async function pedirOSRM(servicio, puntos, parametros = {}, tiempo = 6000
    Gratis y sin clave. Entiende "calle + altura" y ubica la altura sobre la cuadra. */
 export async function pedirGeoref(recurso, parametros) {
   const q = new URLSearchParams(parametros);
-  const resp = await fetch(`https://apis.datos.gob.ar/georef/api/v2.0/${recurso}?${q.toString()}`, {
-    headers: { Accept: 'application/json' }
-  });
+  const resp = await conTiempo(
+    `https://apis.datos.gob.ar/georef/api/v2.0/${recurso}?${q.toString()}`,
+    { headers: { Accept: 'application/json' } },
+    5000
+  );
   if (!resp.ok) {
     const error = new Error('georef');
     error.estado = resp.status;

@@ -2,7 +2,7 @@
    Vueltrack — Clientes habituales (orden alfabético)
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
-import { escucharClientes, escucharVuelta, guardarVuelta, guardarCliente, borrarCliente } from './datos.js';
+import { escucharClientes, escucharVuelta, guardarVuelta, guardarCliente, borrarCliente, fleterosDelEquipo } from './datos.js';
 import { selectorBultos, htmlMinimo, conectarMinimo, textoMinimo } from './cargas.js';
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { mapaConPin } from './mapa.js';
@@ -104,7 +104,8 @@ function pintar() {
       <div class="lista">
         ${grupos[letra]
           .map((c) => {
-            const detalle = [c.direccion, textoDias(c.dias), textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
+            const fijoDe = c.fleteroFijo ? (fleterosDelEquipo(ctx.equipo).find((f) => f.uid === c.fleteroFijo) || {}).nombre : '';
+            const detalle = [fijoDe ? `Fijo de ${fijoDe}` : '', c.direccion, textoDias(c.dias), textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
             const esta = pendientesYa.has(c.id);
             return `
             <div class="fila">
@@ -197,6 +198,25 @@ function abrirEditor(cliente) {
             .join('')}
         </div>
       </fieldset>
+      ${
+        enEquipo
+          ? `<div class="tarjeta seccion">
+        <div class="campo"><label for="c-fijo">Destino fijo de</label>
+          <select id="c-fijo">
+            <option value="">Nadie (no es fijo)</option>
+            ${fleterosDelEquipo(ctx.equipo)
+              .map((f) => `<option value="${esc(f.uid)}" ${c.fleteroFijo === f.uid ? 'selected' : ''}>${esc(f.nombre)}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="chips ${c.fleteroFijo ? '' : 'oculto'}" id="c-tipo-fijo">
+          <button type="button" class="chip ${c.tipoFijo !== 'retiro' ? 'activo' : ''}" data-tipo-fijo="entrega">Entrega</button>
+          <button type="button" class="chip ${c.tipoFijo === 'retiro' ? 'activo' : ''}" data-tipo-fijo="retiro">Retiro</button>
+        </div>
+        <span class="texto-tenue">Aparece en "Cargar los fijos de hoy" (Inicio y Armar) los días marcados arriba; si no marcás días, todos los días.</span>
+      </div>`
+          : ''
+      }
       ${bultosSel.html}
       ${enEquipo ? htmlMinimo('c-minimo', c.vehiculoMinimo) : ''}
       <div class="campo"><label for="c-nota">Nota fija para el fletero</label><textarea id="c-nota" placeholder="Ej.: timbre 2B, dejar en portería, entrar por el portón lateral">${esc(c.nota)}</textarea></div>
@@ -206,6 +226,18 @@ function abrirEditor(cliente) {
   });
   const el = hoja.el;
   const bultosElegidos = bultosSel.conectar(el);
+  // Destino fijo: a quién y si es entrega o retiro
+  let tipoFijo = c.tipoFijo === 'retiro' ? 'retiro' : 'entrega';
+  const selFijo = el.querySelector('#c-fijo');
+  if (selFijo) {
+    selFijo.addEventListener('change', () => el.querySelector('#c-tipo-fijo').classList.toggle('oculto', !selFijo.value));
+    el.querySelector('#c-tipo-fijo').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tipo-fijo]');
+      if (!b) return;
+      tipoFijo = b.dataset.tipoFijo;
+      el.querySelectorAll('[data-tipo-fijo]').forEach((x) => x.classList.toggle('activo', x === b));
+    });
+  }
   const minimoElegido = enEquipo ? conectarMinimo(el, 'c-minimo', c.vehiculoMinimo) : () => c.vehiculoMinimo || '';
 
   // El nombre se escribe siempre en mayúsculas
@@ -283,6 +315,8 @@ function abrirEditor(cliente) {
       nota: el.querySelector('#c-nota').value.trim(),
       ...bultos,
       vehiculoMinimo: minimoElegido(),
+      fleteroFijo: selFijo ? selFijo.value : c.fleteroFijo || '',
+      tipoFijo,
       dias
     }).then(
       () => aviso(cliente ? 'Cliente actualizado' : 'Cliente guardado'),

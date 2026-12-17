@@ -1,4 +1,4 @@
-# Vueltrack v9.2
+# Vueltrack v9.4
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,12 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v9.4
+- **Buscar localidad** (zona de trabajo y bienvenida): si el servicio oficial (Georef) no responde o no encuentra, ahora prueba con Google y después con OpenStreetMap. Escribir "bahia blanca" sin tilde funciona. Si falla la conexión lo dice, en vez de "No encontramos esa localidad".
+
+### v9.3
+- **Destinos fijos por fletero**: en cada cliente, "Destino fijo de [fletero]" + Entrega o Retiro + los días (sin días = todos). En Inicio y en Armar aparece **"Cargar los fijos de hoy (N)"**: con un toque quedan cargados en la vuelta de cada fletero (si ya estaba ordenada, entran en su ruta donde menos desvío agregan). A mano solo se suman los destinos que no son fijos. En Clientes y en Fleteros se ve de quién es fijo cada uno.
 
 ### v9.2
 - **Tipos de bultos** (menú lateral): el único lugar donde se crean, renombran o borran (ej.: Tubos de GNC). "General" está siempre. Al renombrar o borrar se actualizan fleteros y clientes. Ya no se pueden escribir tipos sueltos en otras pantallas (evita "tubos" y "Tubos GNC" como cosas distintas).

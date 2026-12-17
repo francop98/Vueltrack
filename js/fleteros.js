@@ -5,7 +5,7 @@
    Con esto la app le asigna a cada uno solo lo que puede hacer.
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
-import { fleterosDelEquipo, actualizarMiembro, quitarMiembro, agregarFleteroSinApp } from './datos.js';
+import { fleterosDelEquipo, actualizarMiembro, quitarMiembro, agregarFleteroSinApp, escucharClientes } from './datos.js';
 import { TIPOS_VEHICULO, tipoVehiculo, selectorQueLleva } from './cargas.js';
 import { elegirPuntoDeSalida } from './salida.js';
 import { esc, fechaISO, abrirHoja, aviso, confirmar, linkWhatsApp } from './ui.js';
@@ -30,6 +30,11 @@ function pintar() {
 }
 
 /* ---------- Lista ---------- */
+let clientes = [];
+escucharClientes(ctx.equipo.id, (lista) => {
+  clientes = lista;
+  if (ctx.equipo.modo !== 'solo') pintarFleteros();
+});
 
 function detalleDe(f) {
   const t = tipoVehiculo((f.gasto || {}).tipo);
@@ -39,7 +44,11 @@ function detalleDe(f) {
     f.vehiculo || '',
     cap ? `${cap} bultos` : '',
     (f.noLleva || []).length ? `no lleva ${f.noLleva.join(', ')}` : '',
-    f.base ? `sale desde ${f.base.direccion}` : ''
+    f.base ? `sale desde ${f.base.direccion}` : '',
+    (() => {
+      const n = clientes.filter((c) => c.fleteroFijo === f.uid).length;
+      return n ? `${n} destinos fijos` : '';
+    })()
   ]
     .filter(Boolean)
     .join(' · ');
