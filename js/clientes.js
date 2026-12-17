@@ -2,12 +2,14 @@
    Vueltrack — Clientes habituales (orden alfabético)
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
-import { escucharClientes, escucharVuelta, guardarVuelta, guardarCliente, borrarCliente, fleterosDelEquipo } from './datos.js';
+import { escucharClientes, escucharVuelta, guardarVuelta, guardarCliente, borrarCliente, fleterosDelEquipo, cambiarParada } from './datos.js';
 import { selectorBultos, htmlMinimo, conectarMinimo, textoMinimo } from './cargas.js';
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { mapaConPin } from './mapa.js';
 import { paradaDesdeCliente, textoHorario, paradaHecha } from './vuelta.js';
-import { cuandoVa } from './fijos.js';
+import { cuandoVa, anotarQuitados } from './fijos.js';
+import { direccionesFrecuentes, agregarFrecuente, descartarFrecuente } from './frecuentes.js';
+import { sumarDestinos } from './agregarVarios.js';
 import {
   ICONOS,
   esc,
@@ -31,6 +33,9 @@ let clientes = [];
 let vueltaHoy = null;
 let filtro = 'todos';
 let texto = '';
+// Direcciones sueltas que se repiten (sugeridas para guardar como clientes)
+let sugeridos = [];
+let sugeridosBuscados = false;
 
 ctx = await iniciarPantalla({ pagina: 'clientes', soloOrganizador: true, alCambiarEquipo: () => pintar() });
 
@@ -38,6 +43,7 @@ escucharClientes(ctx.equipo.id, (lista) => {
   clientes = ordenarAlfa(lista);
   $('cargando').classList.add('oculto');
   pintar();
+  if (!sugeridosBuscados) buscarSugeridos();
 });
 
 escucharVuelta(ctx.equipo.id, hoy, (v) => {
@@ -120,7 +126,7 @@ function pintar() {
               </button>
               ${
                 esta
-                  ? `<span class="btn-icono activo-oscuro" role="img" aria-label="Pendiente en la vuelta de hoy">${ICONOS.check}</span>`
+                  ? `<button type="button" class="btn-icono activo-oscuro" data-sacar="${esc(c.id)}" aria-label="${esc(c.nombre)} está en la vuelta de hoy. Tocá para sacarlo">${ICONOS.check}</button>`
                   : `<button type="button" class="btn-icono mas-acento" data-sumar="${esc(c.id)}" aria-label="Sumar ${esc(c.nombre)} a la vuelta de hoy">${ICONOS.mas}</button>`
               }
             </div>`;
@@ -148,6 +154,12 @@ document.querySelectorAll('[data-filtro]').forEach((b) =>
 );
 
 $('listado').addEventListener('click', (e) => {
+  const sacar = e.target.closest('[data-sacar]');
+  if (sacar) {
+    const c = clientes.find((x) => x.id === sacar.dataset.sacar);
+    if (c) sacarDeHoy(c);
+    return;
+  }
   const sumar = e.target.closest('[data-sumar]');
   if (sumar) {
     const c = clientes.find((x) => x.id === sumar.dataset.sumar);
@@ -159,10 +171,69 @@ $('listado').addEventListener('click', (e) => {
 });
 
 async function sumarAHoy(lista) {
-  const paradas = (vueltaHoy && vueltaHoy.paradas) || [];
-  await guardarVuelta(ctx.equipo.id, hoy, { paradas: [...paradas, ...lista.map(paradaDesdeCliente)], ordenada: false });
-  aviso(lista.length === 1 ? `${lista[0].nombre} sumado a la vuelta de hoy` : `Sumaste ${lista.length} clientes a la vuelta de hoy`);
+  // Cada uno con su tipo habitual; se asigna al fletero que corresponde y entra en su ruta
+  const nuevas = lista.map((c) => ({ ...paradaDesdeCliente(c), tipo: c.tipoFijo === 'entrega' ? 'entrega' : 'retiro' }));
+  await sumarDestinos({ ctx, fecha: hoy, vuelta: vueltaHoy, nuevas });
 }
+
+/* Segundo toque: se saca de la vuelta de hoy (si todavía no se hizo) */
+async function sacarDeHoy(c) {
+  const p = ((vueltaHoy && vueltaHoy.paradas) || []).filter((x) => x.clienteId === c.id && !paradaHecha(x)).pop();
+  if (!p) return;
+  try {
+    await cambiarParada(ctx.equipo.id, hoy, p.id, (lista) =>
+      lista.filter((x) => x.id !== p.id).map((x) => (x.entregaId === p.id ? { ...x, entregaId: null } : x))
+    );
+    anotarQuitados(ctx.equipo.id, hoy, [p]);
+    aviso(`${c.nombre} salió de la vuelta de hoy`);
+  } catch (e) {
+    aviso('No se pudo sacar. Revisá la conexión.');
+  }
+}
+
+/* ---------- Sugeridos: direcciones sueltas que se repiten ---------- */
+async function buscarSugeridos() {
+  sugeridosBuscados = true;
+  sugeridos = await direccionesFrecuentes(ctx.equipo.id, clientes).catch(() => []);
+  pintarSugeridos();
+}
+function pintarSugeridos() {
+  $('bloque-sugeridos').classList.toggle('oculto', !sugeridos.length);
+  $('lista-sugeridos').innerHTML = sugeridos
+    .map(
+      (f) => `
+      <div class="fila">
+        <span class="fila-cuerpo">
+          <span class="fila-titulo-texto">${esc(f.nombre)}</span>
+          <span class="fila-detalle">${esc(f.direccion)} · ${f.veces} días en el último mes</span>
+        </span>
+        <button type="button" class="btn btn-primario btn-chico-fila" data-guardar-sugerido="${esc(f.clave)}">Guardar</button>
+        <button type="button" class="btn-icono sin-borde" data-descartar-sugerido="${esc(f.clave)}" aria-label="No sugerir más ${esc(f.nombre)}">${ICONOS.cruz}</button>
+      </div>`
+    )
+    .join('');
+}
+$('lista-sugeridos').addEventListener('click', async (e) => {
+  const guardar = e.target.closest('[data-guardar-sugerido]');
+  const descartar = e.target.closest('[data-descartar-sugerido]');
+  const b = guardar || descartar;
+  if (!b) return;
+  const f = sugeridos.find((x) => x.clave === (guardar ? guardar.dataset.guardarSugerido : descartar.dataset.descartarSugerido));
+  if (!f) return;
+  sugeridos = sugeridos.filter((x) => x !== f);
+  pintarSugeridos();
+  if (descartar) {
+    descartarFrecuente(f.clave);
+    aviso('No te lo sugerimos más');
+    return;
+  }
+  try {
+    await agregarFrecuente(ctx.equipo.id, f);
+    aviso(`${f.nombre} quedó en tus clientes. Tocalo para completar sus datos (horario, fletero habitual, bultos).`);
+  } catch (err) {
+    aviso('No se pudo guardar. Revisá la conexión.');
+  }
+});
 
 $('btn-nuevo').addEventListener('click', () => abrirEditor(null));
 

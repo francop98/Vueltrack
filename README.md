@@ -1,4 +1,4 @@
-# Vueltrack v11.0
+# Vueltrack v11.2
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,13 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v11.2
+- **Clientes · el + funciona como interruptor**: un toque lo suma a la vuelta de hoy (con su tipo habitual, asignado al fletero que corresponde y metido en su ruta); otro toque en el tilde lo saca (si todavía no se hizo).
+- **Clientes · "Van seguido y no son clientes"**: las direcciones sueltas que se cargaron 3 días o más en el último mes aparecen arriba para guardarlas como clientes con un toque (o descartarlas).
+
+### v11.1
+- **Guía de uso actualizada** a cómo se trabaja ahora: Preparar una vez por día, ajustes de la vuelta en Equipo (volver al punto de salida, demora por parada y pausa), el resto del día desde Inicio, Buscar en Maps con la app que elijas, y "Todavía no se pudo".
 
 ### v11.0 — Todo el día desde Inicio
 - **"Armar" pasa a llamarse "Preparar"** (la salida del día). Se usa para la primera vuelta o para dejar listo otro día; todo lo que pasa después se hace desde Inicio.

@@ -9,52 +9,57 @@ const CLAVE = 'vueltrack_guia_vista';
 
 function pasos(ctx) {
   const lista = [];
+  const enEquipo = ctx.equipo.modo !== 'solo';
+  const n = () => `${lista.length + 1}. `;
   if (ctx.organizador) {
-    lista.push(
-      {
-        icono: ICONOS.armar,
-        titulo: '1. Armá la vuelta',
-        texto: 'En Preparar escribí una dirección o el nombre de un comercio. Tus clientes habituales se suman con un toque.'
-      },
-      {
-        icono: ICONOS.ordenar,
-        titulo: '2. Elegí el orden',
-        texto:
-          'Vueltrack ordena los destinos por el recorrido más conveniente. También podés ordenar por cercanía o por horario de cierre.'
-      }
-    );
-    if (ctx.equipo.modo !== 'solo') {
-      lista.push({
-        icono: ICONOS.equipo,
-        titulo: '3. Repartí entre fleteros',
-        texto: 'Si trabajan varios, dividí la vuelta por zona o en partes parejas. Cada fletero ve solo la suya.'
-      });
-    }
+    lista.push({
+      icono: ICONOS.armar,
+      titulo: `${n()}Prepará la salida`,
+      texto:
+        'Una vez por día, en Preparar: elegí Retiro o Entrega, cargá direcciones o tus clientes (los fijos se cargan con un toque), elegí quiénes salen y tocá “¡Vamos!”. También sirve para dejar listo otro día.'
+    });
+    lista.push({
+      icono: ICONOS.equipo,
+      titulo: `${n()}Ajustes de la vuelta`,
+      texto:
+        'En Equipo, “Cómo se calcula la vuelta”: si volvés al punto de salida, la demora por parada y la pausa del almuerzo. Valen para todos los días y se usan al ordenar o recalcular.'
+    });
+    lista.push({
+      icono: ICONOS.inicio,
+      titulo: `${n()}El resto del día, desde Inicio`,
+      texto: `“Agregar destino” suma uno, varios clientes o direcciones pegadas, y cada uno entra en la ruta de su fletero.${
+        enEquipo
+          ? ' En “Salen hoy” sumás un fletero y, tocándolo, le pasás destinos, cambiás su hora y punto de salida, su vehículo y carga de hoy, o lo sacás. Lo que el fletero asignado no puede llevar se marca en rojo.'
+          : ''
+      }`
+    });
   }
   lista.push(
     {
       icono: ICONOS.navegar,
-      titulo: `${lista.length + 1}. Salí a la calle`,
+      titulo: `${n()}Salí a la calle`,
       texto:
-        'En Inicio tocá “Toda la vuelta” para navegar con Google Maps, o “Solo esta” para ir a un destino. El Modo manejo te muestra una parada por vez con botones grandes. Con “Avisar” le mandás al cliente un WhatsApp con un link para seguir su entrega.'
+        '“Toda la vuelta” abre el recorrido en Google Maps. En cada destino, “Buscar en Maps” te pregunta con qué app abrir (Google Maps, Waze o Mapas de Apple) y la podés dejar fija; se cambia en Mi perfil. También podés mandar un destino o el recorrido por WhatsApp.'
     },
     {
       icono: ICONOS.check,
-      titulo: `${lista.length + 2}. Marcá cada entrega`,
-      texto: 'Al llegar tocá Entregado o “No se pudo entregar” (no estaba, rechazado) y pasala a otro día si hace falta. Podés sacar una foto o pedir la firma como comprobante.'
+      titulo: `${n()}Marcá cada destino`,
+      texto:
+        'Tocá Entregado o Retirado. Si no se pudo, contá qué pasó y elegí: más tarde hoy, otro fletero, otro día o dejarlo así. Podés sacar una foto o pedir la firma como comprobante.'
     }
   );
   if (ctx.fletero) {
     lista.push({
       icono: ICONOS.auto,
-      titulo: `${lista.length + 1}. Tu vehículo al día`,
-      texto: 'Cargá tu vehículo en el menú ☰ y te avisamos cuando se acerque la VTV, el seguro, la patente o el service.'
+      titulo: `${n()}Tu vehículo al día`,
+      texto: 'Cargá tu vehículo en el menú y te avisamos cuando se acerque la VTV, el seguro, la patente o el service.'
     });
   }
   lista.push({
     icono: ICONOS.menu,
     titulo: 'El menú',
-    texto: 'Con ☰ arriba a la izquierda llegás a tus datos, seguridad, vehículo, equipo, esta guía e instalar la app. Con la flecha volvés a la pantalla anterior.'
+    texto:
+      'En el celular, con ☰ arriba a la izquierda; en la compu, a la izquierda de la pantalla. Ahí están Fleteros, Tipos de bultos, Equipo, tus datos, seguridad, esta guía y cómo escribirnos.'
   });
   return lista;
 }

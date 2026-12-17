@@ -39,7 +39,7 @@ export function abrirMenuAgregar({ ctx, fecha, vuelta }) {
 }
 
 /* Suma destinos nuevos: les asigna fletero y los mete en las rutas */
-async function sumarDestinos({ ctx, fecha, vuelta, nuevas }) {
+export async function sumarDestinos({ ctx, fecha, vuelta, nuevas }) {
   const equipo = ctx.equipo;
   const salen = activosDelDia(vuelta, fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha));
   const actuales = (vuelta && vuelta.paradas) || [];
