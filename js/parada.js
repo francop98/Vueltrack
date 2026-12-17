@@ -7,7 +7,8 @@ import { escucharVuelta, cambiarParada, corregirUbicacionCliente, fleterosDelEqu
 import { paradasDe, paradaHecha, textoHorario } from './vuelta.js';
 import { editarParada, confirmarQuitar } from './editarParada.js';
 import { anotarQuitados } from './fijos.js';
-import { marcarEstado, marcarHecho, htmlBotonesHecho, elegirNoEntregado, pasarAlFinal, conectarAviso, textoResultado } from './estados.js';
+import { marcarEstado, marcarHecho, htmlBotonesHecho, htmlNoSePudo, elegirNoEntregado, pasarAlFinal, conectarAviso, textoResultado } from './estados.js';
+import { htmlBotonMaps, htmlBotonDestinoWhatsApp, htmlBotonRecorrido, conectarMaps } from './navegar.js';
 import { pintarComprobante } from './comprobante.js';
 import { recordarLugar } from './lugares.js';
 import { compartirSiCorresponde } from './enVivo.js';
@@ -27,6 +28,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
+conectarMaps();
 const fecha = fechaISO();
 let ctx;
 let vuelta = null;
@@ -87,19 +89,20 @@ function pintar() {
 
   const desdeEsta = suyas.findIndex((x) => x.id === p.id);
   const restantes = paradaHecha(p) ? [] : suyas.slice(desdeEsta).filter((x) => !paradaHecha(x));
+  const deQuien = fletero || null;
+  const esPropio = p.fleteroUid === ctx.user.uid;
   $('acciones').innerHTML = `
     ${
       restantes.length > 1
-        ? `<a class="btn btn-primario btn-grande celda-completa" href="${linkGoogleMapsVuelta(restantes)}" target="_blank" rel="noopener">${ICONOS.navegar}Navegar toda la vuelta desde acá${
+        ? `<a class="btn btn-primario btn-grande" href="${linkGoogleMapsVuelta(restantes)}" target="_blank" rel="noopener">${ICONOS.navegar}Toda la vuelta${
             restantes.length > PARADAS_POR_TRAMO ? ` (${PARADAS_POR_TRAMO} de ${restantes.length})` : ''
           }</a>`
         : ''
     }
-    <a class="btn ${restantes.length > 1 ? 'btn-contorno' : 'btn-primario'} btn-grande" href="${linkGoogleMaps(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}Solo esta</a>
-    <a class="btn btn-contorno btn-grande" href="${linkWaze(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}Waze</a>
-    ${p.telefono ? `<a class="btn" href="${linkTel(p.telefono)}">${ICONOS.telefono}Llamar</a>` : ''}
-    ${paradaHecha(p) ? '' : `<a class="btn ${p.telefono ? '' : 'celda-completa'}" id="btn-avisar" href="#" target="_blank" rel="noopener">${ICONOS.mensaje}Avisar que voy</a>`}`;
-  if (!paradaHecha(p)) conectarAviso($('btn-avisar'), ctx, fecha, () => vuelta, laParada);
+    ${htmlBotonRecorrido(deQuien, restantes, esPropio, 'btn btn-contorno btn-grande')}
+    ${htmlBotonMaps(p, `btn ${restantes.length > 1 ? 'btn-contorno' : 'btn-primario'} btn-grande`)}
+    ${htmlBotonDestinoWhatsApp(p, esPropio ? '' : (deQuien && deQuien.telefono) || '', 'btn btn-contorno btn-grande')}`;
+
 
   $('motivo').classList.toggle('oculto', !p.motivo);
   $('motivo-texto').textContent = p.motivo || '';
@@ -139,14 +142,7 @@ function pintar() {
   } else {
     $('botones-estado').innerHTML = `
       ${htmlBotonesHecho(p)}
-      ${
-        ctx.fleteroDeEquipo
-          ? `<button type="button" class="btn" data-accion="no">${p.tipo === 'retiro' ? 'No se pudo retirar' : 'No se pudo entregar'}</button>`
-          : `<div class="grilla-2">
-        <button type="button" class="btn" data-accion="no">${p.tipo === 'retiro' ? 'No se pudo retirar' : 'No se pudo entregar'}</button>
-        <button type="button" class="btn" data-accion="final">Pasar para el final</button>
-      </div>`
-      }`;
+      ${htmlNoSePudo(p)}`;
   }
 
   // Comprobante: se pinta una sola vez por parada (para no recargar la foto con cada cambio)

@@ -7,14 +7,16 @@ import { iniciarPantalla } from './sesion.js';
 import { escucharVuelta, fleterosDelEquipo, escucharClientes } from './datos.js';
 import { fijosPendientes, htmlBotonFijos, cargarFijos, ocultarFijos } from './fijos.js';
 import { gruposDeVuelta, resumen, paradasSinOrdenar, textoHorario, paradaHecha } from './vuelta.js';
-import { conectarAviso, textoResultado, marcarHecho, marcarEstado, htmlBotonesHecho } from './estados.js';
+import { conectarAviso, textoResultado, marcarHecho, marcarEstado, htmlBotonesHecho, htmlNoSePudo, elegirNoEntregado } from './estados.js';
+import { htmlBotonMaps, htmlBotonDestinoWhatsApp, htmlBotonRecorrido, conectarMaps } from './navegar.js';
 import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
 import { reordenarFletero, mensajeError, nombreOrden, ORDENES } from './ordenar.js';
 import { elegirOrden } from './salida.js';
 import { abrirAgregarDestino } from './agregarDestino.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
 import { etiquetaTipo } from './tipoParada.js';
-import { abrirSumarFletero, abrirPasarVarios } from './sumarFletero.js';
+import { crearMapa, pintarVuelta } from './mapa.js';
+import { abrirSumarFletero, abrirPasarVarios, abrirOpcionesFletero } from './sumarFletero.js';
 import { activosDelDia } from './asignar.js';
 import { miUbicacion } from './rutas.js';
 import { abrirGuia, guiaVista } from './guia.js';
@@ -48,6 +50,11 @@ let abierta = null;
 let ctx;
 let vuelta = null;
 let filtro = null;
+// Mapa desplegable de Inicio
+let gruposMapa = [];
+let mapaInicio = null;
+let leaflet = null;
+conectarMaps();
 
 $('fecha').textContent = fechaLarga(fecha);
 
@@ -134,6 +141,9 @@ function pintar() {
   // Se suma otro fletero en el día: sumarlo y pasarle destinos de los demás
   mostrar('acciones-fleteros', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
   pintarSalenHoy(todos);
+  mostrar('plegable-mapa', grupos.some((g) => g.paradas.some((p) => Number.isFinite(p.lat))));
+  gruposMapa = grupos;
+  if ($('plegable-mapa').open) pintarMapaInicio(false);
 
   const r = resumen(grupos);
   $('st-paradas').textContent = r.hechas ? `${r.hechas}/${r.paradas}` : r.paradas;
@@ -229,7 +239,7 @@ function pintarProxima(grupos) {
         <span class="tenue">${faltan != null ? (faltan ? `en ${faltan} min` : 'ahora') : ''}</span>
       </div>
     </a>
-    <div class="botonera">
+    <div class="botonera-destino">
       ${
         pendientes.length > 1
           ? `<a class="btn btn-primario" href="${linkGoogleMapsVuelta(pendientes)}" target="_blank" rel="noopener">${ICONOS.navegar}Toda la vuelta${
@@ -237,19 +247,21 @@ function pintarProxima(grupos) {
             }</a>`
           : ''
       }
-      <a class="btn ${pendientes.length > 1 ? 'btn-oscuro' : 'btn-primario'}" href="${linkGoogleMaps(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}Solo esta</a>
-      <a class="btn btn-oscuro" href="${linkWaze(p.lat, p.lng)}" target="_blank" rel="noopener">Waze</a>
-      ${p.telefono ? `<a class="btn-icono btn-oscuro" href="${linkTel(p.telefono)}" aria-label="Llamar a ${esc(p.nombre)}">${ICONOS.telefono}</a>` : ''}
-      <a class="btn-icono btn-oscuro" id="btn-avisar" href="#" target="_blank" rel="noopener" aria-label="Avisar por WhatsApp que vas">${ICONOS.mensaje}</a>
+      ${htmlBotonRecorrido(fleteroDe(grupo.uid), pendientes, esMia, 'btn btn-contorno')}
+      ${htmlBotonMaps(p, `btn ${pendientes.length > 1 ? 'btn-oscuro' : 'btn-primario'}`)}
+      ${htmlBotonDestinoWhatsApp(p, esMia ? '' : (fleteroDe(grupo.uid) || {}).telefono || '', 'btn btn-oscuro')}
     </div>
-    ${puedoMarcar(p) ? htmlBotonesHecho(p, '').replace(/data-accion=/g, `data-parada="${esc(p.id)}" data-accion=`) : ''}
+    ${
+      puedoMarcar(p)
+        ? `${htmlBotonesHecho(p, '').replace(/data-accion=/g, `data-parada="${esc(p.id)}" data-accion=`)}${htmlNoSePudo(p, `data-parada="${esc(p.id)}"`)}`
+        : ''
+    }
     ${esMia ? `<a class="btn btn-oscuro" href="/pages/manejo.html">${ICONOS.auto}Modo manejo</a>` : ''}
     ${
       pendientes.length > PARADAS_POR_TRAMO
         ? `<span class="tenue texto-chico">Google Maps navega hasta ${PARADAS_POR_TRAMO} paradas por vez. Al terminar ese tramo, volvé a tocar “Toda la vuelta”.</span>`
         : ''
     }`;
-  conectarAviso($('btn-avisar'), ctx, fecha, () => vuelta, () => (vuelta.paradas || []).find((x) => x.id === p.id));
 }
 
 function filaParada(p) {
@@ -525,7 +537,7 @@ function pintarSalenHoy(todos) {
     salen
       .map(
         (f) =>
-          `<button type="button" class="chip chip-fletero-hoy" data-pasar-a="${esc(f.uid)}" aria-label="Pasarle destinos a ${esc(f.nombre)}"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}<span class="chip-cuenta">${quedan.get(f.uid) || 0}</span></button>`
+          `<button type="button" class="chip chip-fletero-hoy" data-fletero-hoy="${esc(f.uid)}" aria-label="Opciones de ${esc(f.nombre)}"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}<span class="chip-cuenta">${quedan.get(f.uid) || 0}</span></button>`
       )
       .join('') + '<button type="button" class="chip punteado chip-sumar" id="btn-sumar-fletero"><span aria-hidden="true">+</span> Sumar fletero</button>';
   mostrar('btn-pasar-varios', salen.length > 1);
@@ -536,8 +548,8 @@ $('chips-salen-hoy').addEventListener('click', (e) => {
     sumarFleteroHoy();
     return;
   }
-  const b = e.target.closest('[data-pasar-a]');
-  if (b && salenHoy().length > 1) abrirPasarVarios({ ctx, fecha, vuelta, hacia: b.dataset.pasarA });
+  const b = e.target.closest('[data-fletero-hoy]');
+  if (b) abrirOpcionesFletero({ ctx, fecha, vuelta, uid: b.dataset.fleteroHoy });
 });
 
 function sumarFleteroHoy() {
@@ -724,7 +736,7 @@ function pintarListas(grupos) {
       ${grupos.length > 1 ? `<span class="letra-grupo"><i class="punto" style="background:${esc(g.color)}"></i> ${esc(g.nombre)}</span>` : ''}
       ${
         ctx.organizador && externos.has(g.uid) && g.paradas.some((p) => !p.hecha)
-          ? `<a class="btn btn-contorno" href="${esc(linkRecorridoWhatsApp(g))}" target="_blank" rel="noopener">${ICONOS.mensaje}Mandarle el recorrido a ${esc(g.nombre.split(' ')[0])} por WhatsApp</a>`
+          ? htmlBotonRecorrido(fleteroDe(g.uid), g.paradas.filter((p) => !p.hecha), false)
           : ''
       }
       ${listaDelGrupo(g)}`
@@ -764,30 +776,20 @@ function pintarHechas(grupos) {
 }
 
 $('proxima').addEventListener('click', (e) => {
+  const no = e.target.closest('[data-accion="no"]');
+  if (no && no.dataset.parada) {
+    const p = ((vuelta && vuelta.paradas) || []).find((x) => x.id === no.dataset.parada);
+    if (p) elegirNoEntregado(ctx, fecha, vuelta, p);
+    return;
+  }
   const b = e.target.closest('[data-accion="entregado"], [data-accion="retirado"]');
   if (!b || !b.dataset.parada) return;
   b.disabled = true;
   marcarRapido(b.dataset.parada, b.dataset.accion);
 });
 
-/* Fletero sin la app: el recorrido ordenado, con horarios y links de Google Maps, por WhatsApp */
-function linkRecorridoWhatsApp(g) {
-  const f = fleterosDelEquipo(ctx.equipo).find((x) => x.uid === g.uid) || {};
-  const pendientes = g.paradas.filter((p) => !p.hecha);
-  const lineas = pendientes.map((p, i) => {
-    const extra = [p.llegada != null ? `aprox. ${horaDeSegundos(p.llegada)}` : '', textoHorario(p), p.tipo === 'retiro' ? 'RETIRO' : '', p.nota].filter(Boolean).join(' · ');
-    return `${i + 1}. ${p.nombre}${p.nombre !== p.direccion ? ` – ${p.direccion}` : ''}${extra ? ` (${extra})` : ''}${p.telefono ? ` · Tel. ${p.telefono}` : ''}`;
-  });
-  const tramos = [];
-  for (let i = 0; i < pendientes.length; i += PARADAS_POR_TRAMO) tramos.push(linkGoogleMapsVuelta(pendientes.slice(i, i + PARADAS_POR_TRAMO)));
-  const texto = [
-    `Hola ${String(f.nombre || '').split(' ')[0]}! Tu vuelta de hoy (${pendientes.length} ${pendientes.length === 1 ? 'parada' : 'paradas'}):`,
-    '',
-    ...lineas,
-    '',
-    tramos.length === 1 ? `Recorrido en Google Maps: ${tramos[0]}` : tramos.map((t, i) => `Recorrido ${i + 1}: ${t}`).join('\n')
-  ].join('\n');
-  return linkWhatsApp(f.telefono || '', texto);
+function fleteroDe(uid) {
+  return fleterosDelEquipo(ctx.equipo).find((x) => x.uid === uid) || null;
 }
 
 /* =========================================================
@@ -825,13 +827,72 @@ $('aviso-zona').addEventListener('click', () => elegirZona(ctx.equipo));
 
 /* Foto de la pantalla para abrir al instante la próxima vez (se reemplaza al cargar) */
 let relojFoto = null;
+/* ---------- Mapa desplegable (cerrado de entrada) ----------
+   Leaflet se carga recién la primera vez que se abre, así Inicio sigue rápido. */
+function cargarLeaflet() {
+  if (typeof L !== 'undefined') return Promise.resolve();
+  if (leaflet) return leaflet;
+  leaflet = new Promise((resolver, rechazar) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.onload = resolver;
+    js.onerror = () => {
+      leaflet = null;
+      rechazar(new Error('leaflet'));
+    };
+    document.head.appendChild(js);
+  });
+  return leaflet;
+}
+
+async function pintarMapaInicio(ajustar = true) {
+  try {
+    await cargarLeaflet();
+  } catch (e) {
+    aviso('No se pudo cargar el mapa. Revisá la conexión.');
+    return;
+  }
+  const primera = !mapaInicio;
+  if (!mapaInicio) mapaInicio = crearMapa($('mapa-inicio'), { centro: ctx.equipo.base || undefined });
+  pintarVuelta(mapaInicio, {
+    base: ctx.equipo.base,
+    grupos: gruposMapa,
+    ajustar: ajustar || primera,
+    alTocarParada: (p) => abrirDestino(p.id)
+  });
+  $('leyenda-inicio').innerHTML =
+    gruposMapa.length > 1
+      ? gruposMapa.map((g) => `<span><i class="punto" style="background:${esc(g.color)}"></i>${esc(g.nombre)} · ${g.paradas.filter((p) => !p.hecha).length}</span>`).join('')
+      : '';
+  setTimeout(() => mapaInicio && mapaInicio.invalidateSize(), 60);
+}
+
+$('plegable-mapa').addEventListener('toggle', () => {
+  if ($('plegable-mapa').open) pintarMapaInicio(true);
+});
+
 function guardarFoto() {
   clearTimeout(relojFoto);
   relojFoto = setTimeout(() => {
     try {
       const main = $('principal');
       main.classList.remove('desde-foto');
-      localStorage.setItem('vueltrack_inicio', JSON.stringify({ v: main.dataset.version, fecha, uid: ctx.user.uid, html: main.innerHTML }));
+      // La foto se guarda con el mapa cerrado y vacío (el mapa no se puede restaurar desde HTML)
+      const copia = main.cloneNode(true);
+      const plegable = copia.querySelector('#plegable-mapa');
+      if (plegable) {
+        plegable.removeAttribute('open');
+        const lienzo = plegable.querySelector('#mapa-inicio');
+        lienzo.className = 'mapa-lienzo';
+        lienzo.removeAttribute('style');
+        lienzo.innerHTML = '';
+        plegable.querySelector('#leyenda-inicio').innerHTML = '';
+      }
+      localStorage.setItem('vueltrack_inicio', JSON.stringify({ v: main.dataset.version, fecha, uid: ctx.user.uid, html: copia.innerHTML }));
     } catch (e) {
       /* sin almacenamiento */
     }

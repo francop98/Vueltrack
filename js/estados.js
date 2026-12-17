@@ -6,6 +6,7 @@
    ========================================================= */
 import { cambiarParada, agregarParadasADia, guardarSeguimiento, fleterosDelEquipo, marcarParadas, vueltaGuardada } from './datos.js';
 import { paradaHecha, copiaParaOtroDia, queSeHizo } from './vuelta.js';
+import { activosDelDia } from './asignar.js';
 import {
   fechaISO,
   fechaLarga,
@@ -159,57 +160,89 @@ export async function pasarAlFinal(ctx, fecha, paradaId) {
 }
 
 /**
- * Hoja "No se pudo entregar": no estaba / rechazado / reprogramar, con motivo
- * y opción de pasarla a otro día. Llama a alTerminar() al guardar.
+ * "Todavía no se pudo entregar/retirar": qué pasó y qué se hace.
+ *   - Más tarde hoy: va al final de la vuelta de ese fletero
+ *   - Otro fletero (quien organiza): se reasigna
+ *   - Otro día (quien organiza): se pasa pendiente a ese día
+ *   - Dejarlo así: queda como no realizado con el motivo
+ * Llama a alTerminar() al guardar.
  */
 export function elegirNoEntregado(ctx, fecha, vuelta, p, alTerminar) {
   const manana = sumarDias(fecha, 1);
-  // El fletero de equipo avisa qué pasó; pasarla a otro día lo decide quien organiza
-  const puedePasar = !ctx.fleteroDeEquipo;
+  const verbo = p.tipo === 'retiro' ? 'retirar' : 'entregar';
+  const organiza = !ctx.fleteroDeEquipo;
+  const salen = activosDelDia(vuelta, fleterosDelEquipo(ctx.equipo).filter((f) => !f.temporal || f.temporal === fecha));
+  const hayOtro = organiza && salen.some((f) => f.uid !== p.fleteroUid);
+  const opciones = [
+    ['tarde', 'Lo intento más tarde hoy', 'Pasa al final de la vuelta'],
+    hayOtro ? ['otro', 'Que lo haga otro fletero', 'Elegís a quién se lo pasás'] : null,
+    organiza ? ['dia', 'Pasarlo a otro día', 'Queda pendiente para ese día'] : null,
+    ['dejar', organiza ? 'Dejarlo así' : 'Avisar a quien organiza', organiza ? 'Queda como no realizado, con el motivo' : 'Queda avisado con el motivo; quien organiza decide']
+  ].filter(Boolean);
   const hoja = abrirHoja({
-    titulo: p.tipo === 'retiro' ? 'No se pudo retirar' : 'No se pudo entregar',
+    titulo: `Todavía no se pudo ${verbo}`,
     html: `
       <fieldset class="campo sin-borde">
         <legend class="etiqueta-campo">Qué pasó</legend>
         <div class="casillas">
           <label class="casilla"><input type="radio" name="ne-que" value="noEstaba" checked><span>No estaba</span></label>
+          <label class="casilla"><input type="radio" name="ne-que" value="cerrado"><span>Cerrado</span></label>
           <label class="casilla"><input type="radio" name="ne-que" value="rechazado"><span>Rechazado</span></label>
-          <label class="casilla"><input type="radio" name="ne-que" value="otro"><span>Otro motivo</span></label>
+          <label class="casilla"><input type="radio" name="ne-que" value="noLlego"><span>No llegué</span></label>
+          <label class="casilla"><input type="radio" name="ne-que" value="otro"><span>Otro</span></label>
         </div>
       </fieldset>
       <div class="campo">
         <label for="ne-motivo">Detalle (opcional)</label>
-        <input id="ne-motivo" placeholder="Ej.: local cerrado, dirección incorrecta">
+        <input id="ne-motivo" placeholder="Ej.: local cerrado, dirección incorrecta" autocomplete="off">
       </div>
-      ${
-        puedePasar
-          ? ''
-          : '<p class="texto-tenue">Queda avisado con el motivo. Quien organiza decide si la pasa a otro día.</p>'
-      }
-      <label class="interruptor tarjeta ${puedePasar ? '' : 'oculto'}" for="ne-pasar">
-        <span><strong>Pasarla a otro día</strong><br><span class="texto-tenue">Se suma pendiente a esa vuelta</span></span>
-        <input type="checkbox" id="ne-pasar" ${puedePasar ? 'checked' : ''}>
-      </label>
-      <div class="campo ${puedePasar ? '' : 'oculto'}" id="ne-fecha-caja">
+      <fieldset class="campo sin-borde">
+        <legend class="etiqueta-campo">¿Qué hacemos?</legend>
+        <div class="lista">${opciones
+          .map(
+            ([valor, titulo, detalle], i) => `
+          <label class="fila casilla-fila" for="ne-${valor}">
+            <input type="radio" name="ne-hacer" id="ne-${valor}" value="${valor}" ${i === 0 ? 'checked' : ''}>
+            <span class="fila-cuerpo"><span class="fila-titulo-texto">${titulo}</span><span class="fila-detalle">${detalle}</span></span>
+          </label>`
+          )
+          .join('')}</div>
+      </fieldset>
+      <div class="campo oculto" id="ne-fecha-caja">
         <label for="ne-fecha">Día</label>
         <input type="date" id="ne-fecha" class="input" value="${manana}" min="${manana}">
       </div>
       <button type="button" class="btn btn-primario btn-grande" id="ne-guardar">Guardar</button>`
   });
   const el = hoja.el;
-  const pasar = el.querySelector('#ne-pasar');
-  pasar.addEventListener('change', () => el.querySelector('#ne-fecha-caja').classList.toggle('oculto', !pasar.checked));
+  const hacer = () => el.querySelector('input[name="ne-hacer"]:checked').value;
+  el.querySelectorAll('input[name="ne-hacer"]').forEach((r) =>
+    r.addEventListener('change', () => el.querySelector('#ne-fecha-caja').classList.toggle('oculto', hacer() !== 'dia'))
+  );
   el.querySelector('#ne-guardar').addEventListener('click', async (e) => {
     const boton = e.currentTarget;
     boton.disabled = true;
     const que = el.querySelector('input[name="ne-que"]:checked').value;
     const detalle = el.querySelector('#ne-motivo').value.trim();
-    const motivo = [que === 'noEstaba' ? 'No estaba' : que === 'rechazado' ? 'Rechazado' : '', detalle].filter(Boolean).join(': ');
-    const nuevaFecha = el.querySelector('#ne-fecha').value || manana;
+    const textos = { noEstaba: 'No estaba', cerrado: 'Cerrado', rechazado: 'Rechazado', noLlego: 'No llegó a tiempo', otro: '' };
+    const motivo = [textos[que], detalle].filter(Boolean).join(': ');
+    const accion = hacer();
     try {
-      if (pasar.checked) {
+      if (accion === 'tarde') {
+        await pasarAlFinal(ctx, fecha, p.id);
+        await marcarEstado(ctx, fecha, p.id, 'pendiente', { motivo });
+        aviso('Quedó al final de la vuelta');
+      } else if (accion === 'otro') {
+        await marcarEstado(ctx, fecha, p.id, 'pendiente', { motivo });
+        hoja.cerrar();
+        const { reasignarDestino } = await import('./accionesParada.js');
+        reasignarDestino({ ctx, fecha, vuelta, parada: { ...p, motivo } });
+        if (alTerminar) alTerminar();
+        return;
+      } else if (accion === 'dia') {
+        const nuevaFecha = el.querySelector('#ne-fecha').value || manana;
         await reprogramar(ctx, fecha, vuelta, p, nuevaFecha, motivo);
-        aviso(`Pasada al ${fechaLarga(nuevaFecha).toLowerCase()}`);
+        aviso(`Pasado al ${fechaLarga(nuevaFecha).toLowerCase()}`);
       } else {
         await marcarEstado(ctx, fecha, p.id, que === 'rechazado' ? 'rechazado' : 'noEstaba', { motivo });
         aviso('Guardado');
@@ -224,7 +257,6 @@ export function elegirNoEntregado(ctx, fecha, vuelta, p, alTerminar) {
   return hoja;
 }
 
-/* Texto corto del resultado para listas */
 export function textoResultado(p) {
   if (p.estado === 'entregado') return `${queSeHizo(p)}${p.horaEstado ? ` ${p.horaEstado}` : ''}`;
   if (p.estado === 'noEstaba') return 'no estaba';
@@ -234,10 +266,15 @@ export function textoResultado(p) {
 }
 
 /* Botones "Entregado" y "Retirado", uno al lado del otro (primero el que corresponde al tipo) */
+/* Un solo botón, el que corresponde: "Entregado" si es entrega, "Retirado" si es retiro */
 export function htmlBotonesHecho(p, clase = 'btn-grande') {
-  const entregado = `<button type="button" class="btn btn-ok ${clase}" data-accion="entregado">${ICONOS.check}Entregado</button>`;
-  const retirado = `<button type="button" class="btn btn-ok ${clase}" data-accion="retirado">${ICONOS.check}Retirado</button>`;
-  return `<div class="botones-hecho">${p.tipo === 'retiro' ? retirado + entregado : entregado + retirado}</div>`;
+  const accion = p.tipo === 'retiro' ? 'retirado' : 'entregado';
+  return `<div class="botones-hecho"><button type="button" class="btn btn-ok ${clase}" data-accion="${accion}">${ICONOS.check}${accion === 'retirado' ? 'Retirado' : 'Entregado'}</button></div>`;
+}
+
+/* "Todavía no se pudo entregar/retirar" */
+export function htmlNoSePudo(p, extra = '') {
+  return `<button type="button" class="btn" data-accion="no" ${extra}>Todavía no se pudo ${p.tipo === 'retiro' ? 'retirar' : 'entregar'}</button>`;
 }
 
 /* Marca la parada como hecha con éxito: entregado o retirado */

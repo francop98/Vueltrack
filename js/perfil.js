@@ -6,6 +6,14 @@
 import { iniciarPantalla, PERFILES } from './sesion.js';
 import { guardarUsuario, actualizarMiembro, salirDelEquipo, alInstante } from './datos.js';
 import { aviso, confirmar, esc } from './ui.js';
+import { htmlAjusteMaps, guardarAppMapas, APPS_MAPAS } from './navegar.js';
+
+/* App para navegar (en este celular) */
+document.getElementById('ajuste-mapas').innerHTML = htmlAjusteMaps();
+document.getElementById('app-mapas').addEventListener('change', (e) => {
+  guardarAppMapas(e.target.value);
+  aviso(e.target.value ? `Se abre siempre con ${APPS_MAPAS[e.target.value].nombre}` : 'Te va a preguntar con qué app abrir');
+});
 
 const $ = (id) => document.getElementById(id);
 let ctx = await iniciarPantalla({

@@ -1,4 +1,4 @@
-# Vueltrack v9.7
+# Vueltrack v9.8
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,15 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v9.8
+- **Inicio · "Salen hoy"**: tocando un fletero aparecen "Pasarle destinos" y **"No sale hoy"**. Con "No sale hoy" se saca de la vuelta del día (no del equipo): sus destinos pendientes se reparten por zona entre los demás y, si la vuelta estaba ordenada, se recalculan sus rutas. Lo que ya hizo queda en el historial.
+- **Agregar destino · "Elegir de mis clientes"**: además de buscar escribiendo, se abre la lista de clientes (con filtro) y se elige con un toque.
+- **Inicio · mapa desplegable** debajo de "Salen hoy", cerrado de entrada: al abrirlo muestra los destinos de hoy con el color de cada fletero (para ver distancias o moverse por el mapa). Tocando un destino se abren sus opciones. El mapa se carga recién al abrirlo, así Inicio sigue rápido.
+- **Botones del destino** (próxima parada, detalle y modo manejo), solo estos: *Toda la vuelta*, *Mandarle el recorrido a X por WhatsApp*, *Buscar en Maps* y *Mandar este destino por WhatsApp*. Se sacaron "Solo esta", Waze, Llamar y Avisar.
+- **Buscar en Maps** pregunta con qué app abrir (Google Maps, Waze o Mapas de Apple) y se puede dejar una fija ("Abrir siempre con esta app"). Se cambia en Mi perfil → Navegación.
+- **Un solo botón de hecho**: si es entrega, "Entregado"; si es retiro, "Retirado".
+- **"Todavía no se pudo entregar/retirar"**: qué pasó (no estaba, cerrado, rechazado, no llegué, otro) y qué se hace: *más tarde hoy* (va al final), *otro fletero*, *otro día* o *dejarlo así*. El fletero de equipo puede dejarlo para más tarde o avisar; reasignar y pasar de día lo decide quien organiza.
 
 ### v9.7
 - **Menú lateral (compu)**: Inicio, Armar y Clientes fijos arriba; Historial en su propia sección; "Tu trabajo", "Tu cuenta" y "Ayuda" se despliegan (se recuerda cuáles dejaste abiertos). Más aire entre íconos, iniciales y nombre.

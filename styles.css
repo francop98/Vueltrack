@@ -2076,7 +2076,7 @@ body:has(.velo) .ingreso {
 /* ---------- Entregado / Retirado, uno al lado del otro ---------- */
 .botones-hecho {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -2787,4 +2787,62 @@ button.etiqueta-tipo {
   color: var(--acento-suave-texto);
   font-size: 13px;
   font-weight: 800;
+}
+
+/* Agregar destino: lista de clientes para elegir */
+.lista-clientes-hoja {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+/* Inicio: mapa desplegable (cerrado de entrada) */
+.plegable-mapa > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  color: var(--tinta);
+  border-radius: var(--radio);
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.plegable-mapa > summary::-webkit-details-marker {
+  display: none;
+}
+
+.plegable-mapa[open] .plegable-flecha {
+  transform: rotate(-135deg);
+  margin-top: 4px;
+}
+
+.plegable-mapa[open] > summary {
+  margin-bottom: 10px;
+}
+
+/* Próxima parada y destino: navegar y WhatsApp, uno debajo del otro */
+.botonera-destino {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.botonera-destino .btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 560px) {
+  .botonera-destino {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.tarjeta-destacada > .btn[data-accion='no'] {
+  width: 100%;
 }

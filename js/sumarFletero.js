@@ -2,14 +2,16 @@
    Vueltrack — sumar un fletero en el día y pasarle destinos
    Desde Inicio, para cuando "de la nada" sale otro fletero:
    1) Sumar fletero: uno del equipo que hoy no salía, o uno nuevo.
-   2) Pasar varios: se tildan los destinos pendientes de los demás
+   2) Tocando un fletero de "Salen hoy": pasarle destinos o "No sale hoy"
+      (sus pendientes se reparten entre los demás).
+   3) Pasar varios: se tildan los destinos pendientes de los demás
       y se le pasan todos juntos. La app ya tilda los que le quedan
       por zona. Si la vuelta estaba ordenada, se recalcula la ruta
       del que recibe y la de los que le pasaron destinos.
    ========================================================= */
 import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo } from './datos.js';
 import { paradaHecha } from './vuelta.js';
-import { activosDelDia, redistribuirPorZona } from './asignar.js';
+import { activosDelDia, redistribuirPorZona, asignarPendientes } from './asignar.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { etiquetaTipo } from './tipoParada.js';
@@ -314,5 +316,80 @@ async function pasarDestinos({ equipo, fecha, vuelta, ids, uid, fijos }) {
     aviso(`Listo: ${nombre} tiene su vuelta ordenada`);
   } catch (err) {
     aviso(`Los destinos ya pasaron a ${nombre}, pero no se pudieron recalcular los horarios. ${mensajeError(err)}`);
+  }
+}
+
+/* ---------- Opciones de un fletero que sale hoy ---------- */
+export function abrirOpcionesFletero({ ctx, fecha, vuelta, uid }) {
+  const equipo = ctx.equipo;
+  const salen = activosDelDia(vuelta, delDia(equipo, fecha));
+  const f = salen.find((x) => x.uid === uid) || delDia(equipo, fecha).find((x) => x.uid === uid);
+  if (!f) return;
+  const pendientes = ((vuelta && vuelta.paradas) || []).filter((p) => p.fleteroUid === uid && !paradaHecha(p));
+  const otros = salen.filter((x) => x.uid !== uid);
+  const hoja = abrirHoja({
+    titulo: f.nombre,
+    html: `
+      <p class="texto-tenue">${pendientes.length ? `Le ${pendientes.length === 1 ? 'queda 1 destino' : `quedan ${pendientes.length} destinos`} hoy.` : 'No tiene destinos pendientes hoy.'}</p>
+      ${otros.length ? '<button type="button" class="btn btn-contorno" data-op="pasar">Pasarle destinos</button>' : ''}
+      <button type="button" class="btn btn-peligro" data-op="sacar">No sale hoy</button>
+      <span class="texto-tenue">${
+        pendientes.length && otros.length
+          ? 'Sus destinos pendientes se reparten por zona entre los demás. Lo que ya hizo queda en el historial.'
+          : 'Se saca de la vuelta de hoy. No se borra del equipo.'
+      }</span>`
+  });
+  hoja.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-op]');
+    if (!b) return;
+    if (b.dataset.op === 'pasar') {
+      hoja.cerrar();
+      abrirPasarVarios({ ctx, fecha, vuelta, hacia: uid });
+      return;
+    }
+    if (!otros.length) {
+      aviso('Es el único que sale hoy: primero sumá a otro para que se lleve sus destinos');
+      return;
+    }
+    const ok = await confirmar({
+      titulo: `¿${f.nombre} no sale hoy?`,
+      texto: pendientes.length ? `Sus ${pendientes.length} destinos pendientes pasan a ${otros.map((x) => x.nombre).join(' y ')}.` : 'Se saca de la vuelta de hoy.',
+      aceptar: 'No sale hoy'
+    });
+    if (!ok) return;
+    hoja.cerrar();
+    try {
+      await sacarDelDia({ equipo, fecha, vuelta, uid, otros, nombre: f.nombre });
+    } catch (err) {
+      aviso('No se pudo sacar. Revisá la conexión.');
+    }
+  });
+}
+
+/* Saca a un fletero de la vuelta del día: sus pendientes van a los demás (por zona) */
+async function sacarDelDia({ equipo, fecha, vuelta, uid, otros, nombre }) {
+  const base = ((vuelta && vuelta.paradas) || []).map((p) => {
+    if (p.fleteroUid !== uid || paradaHecha(p)) return p;
+    const libre = { ...p, fleteroUid: null, llegada: null };
+    delete libre.fleteroFijo;
+    return libre;
+  });
+  const { paradas } = otros.length ? asignarPendientes(base, otros, vuelta) : { paradas: base };
+  const reciben = new Set(paradas.filter((p, i) => base[i].fleteroUid === null && p.fleteroUid).map((p) => p.fleteroUid));
+  await guardarVuelta(equipo.id, fecha, { paradas, activos: otros.map((x) => x.uid) });
+  if (!reciben.size || !vuelta.ordenada) {
+    aviso(`${nombre} no sale hoy${reciben.size ? '. Sus destinos pasaron a los demás' : ''}`);
+    return;
+  }
+  aviso(`${nombre} no sale hoy. Recalculando las rutas…`);
+  try {
+    for (const otro of reciben) {
+      const actual = await obtenerVuelta(equipo.id, fecha);
+      if (!actual) break;
+      await reordenarFletero({ equipo, fecha, vuelta: actual, uid: otro, orden: (equipo.ajustes || {}).orden || 'optimo' });
+    }
+    aviso('Listo: rutas recalculadas');
+  } catch (err) {
+    aviso(`Los destinos ya pasaron, pero no se pudieron recalcular los horarios. ${mensajeError(err)}`);
   }
 }

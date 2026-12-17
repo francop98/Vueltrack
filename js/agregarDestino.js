@@ -12,7 +12,7 @@ import { activosDelDia, sugerirFletero } from './asignar.js';
 import { selectorBultos, puedeLlevar, motivoNoLleva, htmlMinimo, conectarMinimo } from './cargas.js';
 import { reordenarFletero, mensajeError, baseDeFletero } from './ordenar.js';
 import { htmlTipo, conectarTipo, nombreTipo } from './tipoParada.js';
-import { esc, abrirHoja, aviso, confirmar } from './ui.js';
+import { ICONOS, esc, abrirHoja, aviso, confirmar, ordenarAlfa } from './ui.js';
 
 function km(a, b) {
   const rad = Math.PI / 180;
@@ -117,6 +117,11 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     html: `
       ${htmlTipo('ad-tipo', 'retiro', '¿Qué es?')}
       ${htmlBuscador('ad-dir', 'Dirección o cliente', 'Dirección, cliente o nombre del lugar')}
+      <button type="button" class="btn btn-contorno" id="ad-ver-clientes">${ICONOS.clientes}Elegir de mis clientes</button>
+      <div class="seccion oculto" id="ad-clientes">
+        <div class="campo"><label for="ad-filtro" class="solo-lector">Buscar cliente</label><input id="ad-filtro" placeholder="Buscar por nombre o dirección" autocomplete="off"></div>
+        <div class="lista lista-clientes-hoja" id="ad-lista-clientes"></div>
+      </div>
       <div id="ad-paso2" class="seccion oculto">
         <div class="campo"><label for="ad-nombre">Nombre</label><input id="ad-nombre" placeholder="Nombre del destino" autocomplete="off"></div>
         <div class="grilla-2 siempre">
@@ -144,7 +149,8 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   });
   const el = hoja.el;
   cortar = escucharClientes(equipo.id, (lista) => {
-    clientes = lista;
+    clientes = ordenarAlfa(lista);
+    if (!el.querySelector('#ad-clientes').classList.contains('oculto')) pintarClientes();
   });
   const pintarTextosTipo = (t) => {
     const n = nombreTipo(t).toLowerCase();
@@ -212,8 +218,52 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
         elegido = paradaNueva({ nombre: r.nombre || r.direccion, direccion: r.direccion || r.nombre, lat: r.lat, lng: r.lng, cargas: [] });
       }
       el.querySelector('#ad-dir').value = elegido.direccion;
+      el.querySelector('#ad-clientes').classList.add('oculto');
       mostrarPaso2();
     }
+  });
+
+  /* Lista de clientes para elegir con un toque (con filtro) */
+  const normal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const yaPendientes = new Set(((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p)).map((p) => p.clienteId).filter(Boolean));
+  function pintarClientes() {
+    const q = normal(el.querySelector('#ad-filtro').value.trim());
+    const visibles = clientes.filter((c) => !q || normal(c.nombre).includes(q) || normal(c.direccion).includes(q));
+    el.querySelector('#ad-lista-clientes').innerHTML = !clientes.length
+      ? '<p class="texto-tenue">Todavía no cargaste clientes. Se cargan en la sección Clientes.</p>'
+      : visibles
+          .map(
+            (c) => `
+        <button type="button" class="fila" data-cliente="${esc(c.id)}">
+          <span class="fila-cuerpo">
+            <span class="fila-titulo-texto">${esc(String(c.nombre).toUpperCase())}</span>
+            <span class="fila-detalle">${yaPendientes.has(c.id) ? 'Ya está en la vuelta · ' : ''}${esc(c.direccion)}</span>
+          </span>
+        </button>`
+          )
+          .join('') || '<p class="texto-tenue">No hay clientes con ese nombre.</p>';
+  }
+  el.querySelector('#ad-ver-clientes').addEventListener('click', () => {
+    const panel = el.querySelector('#ad-clientes');
+    const abrir = panel.classList.contains('oculto');
+    panel.classList.toggle('oculto', !abrir);
+    if (abrir) {
+      pintarClientes();
+      el.querySelector('#ad-filtro').focus();
+    }
+  });
+  el.querySelector('#ad-filtro').addEventListener('input', pintarClientes);
+  el.querySelector('#ad-lista-clientes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cliente]');
+    if (!b) return;
+    const c = clientes.find((x) => x.id === b.dataset.cliente);
+    if (!c) return;
+    elegido = paradaDesdeCliente(c);
+    el.querySelector('#ad-dir').value = elegido.direccion;
+    el.querySelector('#ad-clientes').classList.add('oculto');
+    el.querySelector('#ad-ver-clientes').classList.add('oculto');
+    mostrarPaso2();
+    el.querySelector('#ad-nombre').scrollIntoView({ block: 'center' });
   });
 
   el.querySelector('#ad-fleteros').addEventListener('click', (e) => {

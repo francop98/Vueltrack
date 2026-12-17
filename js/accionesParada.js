@@ -9,12 +9,13 @@ import { cambiarParada, guardarVuelta, obtenerVuelta, fleterosDelEquipo } from '
 import { paradaHecha } from './vuelta.js';
 import { activosDelDia } from './asignar.js';
 import { puedeLlevar, motivoNoLleva, textoBultos, textoMinimo } from './cargas.js';
-import { reprogramar, htmlBotonesHecho, elegirNoEntregado } from './estados.js';
+import { reprogramar, htmlBotonesHecho, htmlNoSePudo, elegirNoEntregado } from './estados.js';
+import { htmlBotonMaps, textoDestino, ICONO_WHATSAPP } from './navegar.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { ordenConInsercion } from './agregarDestino.js';
 import { editarParada } from './editarParada.js';
 import { anotarQuitados } from './fijos.js';
-import { ICONOS, esc, abrirHoja, aviso, confirmar, fechaISO, fechaLarga, sumarDias, linkGoogleMaps, linkWaze, linkTel, horaDeSegundos } from './ui.js';
+import { ICONOS, esc, abrirHoja, aviso, confirmar, fechaISO, fechaLarga, sumarDias, linkTel, linkWhatsApp, horaDeSegundos } from './ui.js';
 import { textoHorario } from './vuelta.js';
 
 /* ---------- Hoja con todas las acciones de un destino ----------
@@ -41,11 +42,11 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
         ${p.nota ? `<span class="nota-destino">${esc(p.nota)}</span>` : ''}
       </div>
       ${puedeMarcar ? htmlBotonesHecho(p) : ''}
-      ${puedeMarcar ? '<button type="button" class="btn" data-a="no">No se pudo</button>' : ''}
+      ${puedeMarcar ? htmlNoSePudo(p) : ''}
       ${puedeGestionar ? `<button type="button" class="btn btn-contorno" data-a="editar">${ICONOS.lapiz}Editar datos</button>` : ''}
       <div class="acciones-destino">
-        <a class="accion-destino" href="${linkGoogleMaps(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}<span>Maps</span></a>
-        <a class="accion-destino" href="${linkWaze(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}<span>Waze</span></a>
+        ${htmlBotonMaps(p, 'accion-destino').replace('Buscar en Maps', '<span>Maps</span>')}
+        <a class="accion-destino" href="${esc(linkWhatsApp(f && f.uid !== ctx.user.uid ? f.telefono || '' : '', textoDestino(p)))}" target="_blank" rel="noopener">${ICONO_WHATSAPP}<span>WhatsApp</span></a>
         ${p.telefono ? `<a class="accion-destino" href="${linkTel(p.telefono)}">${ICONOS.telefono}<span>Llamar</span></a>` : ''}
         ${reasignar ? `<button type="button" class="accion-destino" data-a="reasignar">${ICONOS.equipo}<span>Reasignar</span></button>` : ''}
         ${puedeGestionar ? `<button type="button" class="accion-destino" data-a="otro-dia">${ICONOS.historial}<span>Otro día</span></button>` : ''}

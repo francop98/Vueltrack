@@ -7,7 +7,9 @@ import { textoBultos } from './cargas.js';
 import { iniciarPantalla } from './sesion.js';
 import { escucharVuelta } from './datos.js';
 import { paradasDe, paradaHecha, textoHorario } from './vuelta.js';
-import { marcarHecho, htmlBotonesHecho, elegirNoEntregado, conectarAviso } from './estados.js';
+import { marcarHecho, htmlBotonesHecho, htmlNoSePudo, elegirNoEntregado, conectarAviso } from './estados.js';
+import { htmlBotonMaps, conectarMaps } from './navegar.js';
+conectarMaps();
 import { compartirSiCorresponde } from './enVivo.js';
 import {
   ICONOS,
@@ -105,8 +107,7 @@ function pintar() {
     </section>
     ${p.nota ? `<div class="manejo-nota">${esc(p.nota)}</div>` : ''}
     <div class="manejo-botones">
-      <a class="btn btn-primario ancho" href="${linkGoogleMaps(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}Navegar</a>
-      <a class="btn" href="${linkWaze(p.lat, p.lng)}" target="_blank" rel="noopener">Waze</a>
+      ${htmlBotonMaps(p, 'btn btn-primario ancho').replace('Buscar en Maps', 'Navegar')}
       ${
         pendientes.length > 1
           ? `<a class="btn" href="${linkGoogleMapsVuelta(pendientes)}" target="_blank" rel="noopener">Toda la vuelta${pendientes.length > PARADAS_POR_TRAMO ? ` (${PARADAS_POR_TRAMO})` : ''}</a>`
@@ -117,7 +118,7 @@ function pintar() {
     </div>
     <div class="manejo-final">
       ${htmlBotonesHecho(p, 'btn-entregado')}
-      <button type="button" class="btn" data-accion="no">No se pudo</button>
+      ${htmlNoSePudo(p)}
       <a class="btn" href="/pages/parada.html?id=${encodeURIComponent(p.id)}">Foto o firma</a>
     </div>`;
   conectarAviso($('btn-avisar'), ctx, fecha, () => vuelta, actual);
