@@ -6,6 +6,7 @@ import { iniciarPantalla } from './sesion.js';
 import { escucharVuelta, cambiarParada, corregirUbicacionCliente, fleterosDelEquipo } from './datos.js';
 import { paradasDe, paradaHecha, textoHorario } from './vuelta.js';
 import { editarParada, confirmarQuitar } from './editarParada.js';
+import { anotarQuitados } from './fijos.js';
 import { marcarEstado, marcarHecho, htmlBotonesHecho, elegirNoEntregado, pasarAlFinal, conectarAviso, textoResultado } from './estados.js';
 import { pintarComprobante } from './comprobante.js';
 import { recordarLugar } from './lugares.js';
@@ -235,6 +236,7 @@ $('btn-editar').addEventListener('click', () => {
       }),
     quitar: async () => {
       await cambiarParada(ctx.equipo.id, fecha, id, (paradas) => paradas.filter((x) => x.id !== id));
+      await anotarQuitados(ctx.equipo.id, fecha, [p]);
       location.href = '/';
     }
   });
@@ -244,6 +246,7 @@ $('btn-eliminar').addEventListener('click', async () => {
   const p = laParada();
   if (!p || !(await confirmarQuitar(p))) return;
   await cambiarParada(ctx.equipo.id, fecha, id, (paradas) => paradas.filter((x) => x.id !== id));
+  await anotarQuitados(ctx.equipo.id, fecha, [p]);
   aviso('Destino eliminado');
   location.href = '/';
 });

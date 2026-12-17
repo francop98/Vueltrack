@@ -5,7 +5,7 @@
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
 import { escucharVuelta, fleterosDelEquipo, escucharClientes } from './datos.js';
-import { fijosPendientes, htmlBotonFijos, cargarFijos } from './fijos.js';
+import { fijosPendientes, htmlBotonFijos, cargarFijos, ocultarFijos } from './fijos.js';
 import { gruposDeVuelta, resumen, paradasSinOrdenar, textoHorario, paradaHecha } from './vuelta.js';
 import { conectarAviso, textoResultado, marcarHecho, marcarEstado, htmlBotonesHecho } from './estados.js';
 import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
@@ -14,6 +14,8 @@ import { elegirOrden } from './salida.js';
 import { abrirAgregarDestino } from './agregarDestino.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
 import { etiquetaTipo } from './tipoParada.js';
+import { abrirSumarFletero, abrirPasarVarios } from './sumarFletero.js';
+import { activosDelDia } from './asignar.js';
 import { miUbicacion } from './rutas.js';
 import { abrirGuia, guiaVista } from './guia.js';
 import { instalarApp, sePuedeInstalar } from './instalar.js';
@@ -94,6 +96,10 @@ if (ctx.organizador && ctx.equipo.modo === 'equipo') {
   });
 }
 $('caja-fijos').addEventListener('click', (e) => {
+  if (e.target.closest('[data-ocultar-fijos]')) {
+    ocultarFijos({ equipo: ctx.equipo, fecha, fijos: fijosHoy });
+    return;
+  }
   if (!e.target.closest('[data-cargar-fijos]')) return;
   cargarFijos({ equipo: ctx.equipo, fecha, vuelta, fijos: fijosHoy });
 });
@@ -125,6 +131,9 @@ function pintar() {
   $('link-editar').href = `/pages/armar.html?fecha=${fecha}`;
   // Sumar destinos a la vuelta ya armada: quien organiza o el fletero independiente
   mostrar('btn-agregar-destino', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
+  // Se suma otro fletero en el día: sumarlo y pasarle destinos de los demás
+  mostrar('acciones-fleteros', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
+  mostrar('btn-pasar-varios', salenHoy().length > 1);
 
   const r = resumen(grupos);
   $('st-paradas').textContent = r.hechas ? `${r.hechas}/${r.paradas}` : r.paradas;
@@ -164,7 +173,7 @@ function pintarFiltro(grupos) {
 }
 
 function pintarVacio() {
-  ['stats', 'proxima', 'bloque-lista', 'bloque-hechas'].forEach((id) => mostrar(id, false));
+  ['stats', 'proxima', 'bloque-lista', 'bloque-hechas', 'acciones-fleteros'].forEach((id) => mostrar(id, false));
   mostrar('vacio', true);
   const sinOrdenar = paradasSinOrdenar(vuelta).length;
   if (ctx.organizador) {
@@ -503,6 +512,30 @@ $('btn-agregar-destino').addEventListener('click', () => {
   abrirAgregarDestino({ ctx, fecha, vuelta });
 });
 
+/* Fleteros que salen hoy (los "solo por un día" cuentan solo hoy) */
+function salenHoy() {
+  return activosDelDia(vuelta, fleterosDelEquipo(ctx.equipo).filter((f) => !f.temporal || f.temporal === fecha));
+}
+
+$('btn-sumar-fletero').addEventListener('click', () => {
+  abrirSumarFletero({
+    ctx,
+    fecha,
+    vuelta,
+    alSumar: async (uid) => {
+      // Un fletero nuevo tarda un instante en aparecer en el equipo
+      for (let i = 0; i < 20 && !(ctx.equipo.miembros || {})[uid]; i++) await new Promise((r) => setTimeout(r, 150));
+      const f = fleterosDelEquipo(ctx.equipo).find((x) => x.uid === uid);
+      abrirPasarVarios({ ctx, fecha, vuelta, hacia: uid, nombreNuevo: f ? f.nombre : 'el nuevo fletero' });
+    }
+  });
+});
+
+$('btn-pasar-varios').addEventListener('click', () => {
+  // Si se está mirando la vuelta de un fletero, se le pasan destinos a él
+  abrirPasarVarios({ ctx, fecha, vuelta, hacia: filtro && filtro !== 'todos' ? filtro : null });
+});
+
 $('btn-reordenar').addEventListener('click', () => {
   const fleteros = fleterosDelEquipo(ctx.equipo);
   const todos = gruposDeVuelta(vuelta, fleteros);
@@ -650,6 +683,7 @@ function pintarListas(grupos) {
       $('btn-reordenar').classList.add('oculto');
       $('link-editar').classList.add('oculto');
       $('btn-agregar-destino').classList.add('oculto');
+      $('acciones-fleteros').classList.add('oculto');
       $('lista-titulo').textContent = 'Ordenar a mano';
       $('listas').innerHTML = htmlArrastre(grupo);
       conectarArrastre();

@@ -1,0 +1,317 @@
+/* =========================================================
+   Vueltrack — sumar un fletero en el día y pasarle destinos
+   Desde Inicio, para cuando "de la nada" sale otro fletero:
+   1) Sumar fletero: uno del equipo que hoy no salía, o uno nuevo.
+   2) Pasar varios: se tildan los destinos pendientes de los demás
+      y se le pasan todos juntos. La app ya tilda los que le quedan
+      por zona. Si la vuelta estaba ordenada, se recalcula la ruta
+      del que recibe y la de los que le pasaron destinos.
+   ========================================================= */
+import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo } from './datos.js';
+import { paradaHecha } from './vuelta.js';
+import { activosDelDia, redistribuirPorZona } from './asignar.js';
+import { puedeLlevar, motivoNoLleva } from './cargas.js';
+import { reordenarFletero, mensajeError } from './ordenar.js';
+import { etiquetaTipo } from './tipoParada.js';
+import { ICONOS, esc, abrirHoja, aviso, confirmar, botonCargando } from './ui.js';
+
+// Los fleteros "solo por un día" cuentan únicamente ese día
+const delDia = (equipo, fecha) => fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha);
+
+/* ---------- 1. Sumar fletero ---------- */
+export function abrirSumarFletero({ ctx, fecha, vuelta, alSumar }) {
+  const equipo = ctx.equipo;
+  const salen = activosDelDia(vuelta, delDia(equipo, fecha));
+  const uidsSalen = new Set(salen.map((f) => f.uid));
+  const libres = delDia(equipo, fecha).filter((f) => !uidsSalen.has(f.uid));
+  const solo = equipo.modo === 'solo';
+
+  const hoja = abrirHoja({
+    titulo: 'Sumar fletero hoy',
+    html: `
+      ${
+        libres.length
+          ? `<span class="etiqueta-campo">De tu equipo</span>
+        <div class="lista">${libres
+          .map(
+            (f) => `
+          <button type="button" class="fila" data-uid="${esc(f.uid)}">
+            <i class="punto" style="background:${esc(f.color)}"></i>
+            <span class="fila-cuerpo"><span class="fila-titulo-texto">${esc(f.nombre)}</span>
+            <span class="fila-detalle">${f.externo ? 'Sin app' : 'Usa la app'}</span></span>
+            ${ICONOS.mas}
+          </button>`
+          )
+          .join('')}</div>
+        <span class="etiqueta-campo">O uno nuevo</span>`
+          : ''
+      }
+      ${
+        solo
+          ? `<div class="campo"><label for="sf-equipo">Nombre de tu equipo o empresa</label>
+        <input id="sf-equipo" placeholder="Ej.: Transportes del Sur">
+        <span class="texto-tenue">Al sumar fleteros pasás a trabajar en equipo.</span></div>`
+          : ''
+      }
+      <div class="campo"><label for="sf-nombre">Nombre</label><input id="sf-nombre" placeholder="Nombre del fletero" autocomplete="off"></div>
+      <div class="campo"><label for="sf-tel">Celular (opcional)</label><input id="sf-tel" type="tel" inputmode="tel" placeholder="Celular"></div>
+      <label class="interruptor tarjeta" for="sf-frecuente">
+        <span><strong>Fletero frecuente</strong><br><span class="texto-tenue">Queda guardado para los próximos días. Si no, es solo por hoy.</span></span>
+        <input type="checkbox" id="sf-frecuente">
+      </label>
+      <button type="button" class="btn btn-primario btn-grande" id="sf-sumar">Sumar y elegir sus destinos</button>`
+  });
+  const el = hoja.el;
+  let listo = false;
+
+  const sumar = async (uid, nombre) => {
+    // Sale hoy junto con los que ya salían
+    const uids = [...new Set([...salen.map((f) => f.uid), uid])];
+    await guardarVuelta(equipo.id, fecha, { activos: uids });
+    hoja.cerrar();
+    aviso(`${nombre} sale hoy`);
+    if (alSumar) alSumar(uid);
+  };
+
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-uid]');
+    if (!b || listo) return;
+    listo = true;
+    const f = libres.find((x) => x.uid === b.dataset.uid);
+    try {
+      await sumar(f.uid, f.nombre);
+    } catch (err) {
+      listo = false;
+      aviso('No se pudo sumar. Revisá la conexión.');
+    }
+  });
+
+  el.querySelector('#sf-sumar').addEventListener('click', async () => {
+    if (listo) return;
+    const nombre = el.querySelector('#sf-nombre').value.trim();
+    if (!nombre) {
+      aviso('Escribí el nombre del fletero');
+      el.querySelector('#sf-nombre').focus();
+      return;
+    }
+    if (solo && !el.querySelector('#sf-equipo').value.trim()) {
+      aviso('Escribí el nombre de tu equipo o empresa');
+      el.querySelector('#sf-equipo').focus();
+      return;
+    }
+    listo = true;
+    try {
+      if (solo) {
+        const nombreEquipo = el.querySelector('#sf-equipo').value.trim();
+        await actualizarEquipo(equipo.id, { modo: 'equipo', nombre: nombreEquipo });
+        equipo.modo = 'equipo';
+        equipo.nombre = nombreEquipo;
+      }
+      const uid = await agregarFleteroSinApp(equipo, {
+        nombre,
+        telefono: el.querySelector('#sf-tel').value.trim(),
+        frecuente: el.querySelector('#sf-frecuente').checked,
+        fecha
+      });
+      await sumar(uid, nombre);
+    } catch (err) {
+      listo = false;
+      aviso('No se pudo sumar. Revisá la conexión.');
+    }
+  });
+  el.querySelector('#sf-nombre').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') el.querySelector('#sf-sumar').click();
+  });
+}
+
+/* ---------- 2. Pasar varios destinos a un fletero ---------- */
+export function abrirPasarVarios({ ctx, fecha, vuelta, hacia = null, nombreNuevo = '' }) {
+  const equipo = ctx.equipo;
+  const fleteros = delDia(equipo, fecha);
+  let salen = activosDelDia(vuelta, fleteros);
+  // El que se acaba de sumar puede no estar todavía en la vuelta que tenemos en memoria
+  if (hacia && !salen.some((f) => f.uid === hacia)) {
+    const f = fleteros.find((x) => x.uid === hacia);
+    if (f) salen = [...salen, f];
+  }
+  if (salen.length < 2) {
+    aviso('Primero sumá otro fletero');
+    return;
+  }
+  let destino = hacia || salen[0].uid;
+  const elegidos = new Set();
+  const pendientes = () => ((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p) && p.fleteroUid !== destino);
+
+  // Sugerencia: los que le tocarían por zona si se dividiera de nuevo entre todos los que salen
+  const sugerir = () => {
+    elegidos.clear();
+    const repartidas = redistribuirPorZona((vuelta && vuelta.paradas) || [], salen, vuelta);
+    const nuevoDuenio = new Map(repartidas.map((p) => [p.id, p.fleteroUid]));
+    pendientes().forEach((p) => {
+      if (nuevoDuenio.get(p.id) === destino) elegidos.add(p.id);
+    });
+  };
+
+  const fDestino = () => salen.find((f) => f.uid === destino);
+  const hoja = abrirHoja({
+    titulo: nombreNuevo ? `¿Qué se lleva ${nombreNuevo}?` : 'Pasar destinos a otro fletero',
+    html: `
+      <div class="campo"><span class="etiqueta-campo">Pasar a</span><div class="chips" id="pv-destino"></div></div>
+      <div class="fila-titulo">
+        <span class="texto-tenue" id="pv-ayuda"></span>
+        <button type="button" class="link" id="pv-ninguno">Destildar todo</button>
+      </div>
+      <div class="seccion" id="pv-lista"></div>
+      <button type="button" class="btn btn-primario btn-grande" id="pv-pasar"></button>`
+  });
+  const el = hoja.el;
+
+  const pintar = () => {
+    el.querySelector('#pv-destino').innerHTML = salen
+      .map(
+        (f) =>
+          `<button type="button" class="chip ${f.uid === destino ? 'activo' : ''}" data-destino="${esc(f.uid)}" aria-pressed="${f.uid === destino}"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}</button>`
+      )
+      .join('');
+    const lista = pendientes();
+    const porFletero = salen.filter((f) => f.uid !== destino).map((f) => ({ f, paradas: lista.filter((p) => p.fleteroUid === f.uid).sort((a, b) => (a.orden || 0) - (b.orden || 0)) }));
+    const sinFletero = lista.filter((p) => !salen.some((f) => f.uid === p.fleteroUid));
+    if (sinFletero.length) porFletero.push({ f: { nombre: 'Sin fletero', color: 'var(--tenue)' }, paradas: sinFletero });
+    const destinoF = fDestino();
+    el.querySelector('#pv-lista').innerHTML =
+      porFletero
+        .filter((g) => g.paradas.length)
+        .map(
+          (g) => `
+        <span class="letra-grupo"><i class="punto" style="background:${esc(g.f.color)}"></i> ${esc(g.f.nombre)} · ${g.paradas.length} pendientes</span>
+        <div class="lista">${g.paradas
+          .map((p) => {
+            const apto = !destinoF || puedeLlevar(p, destinoF, vuelta);
+            return `
+          <label class="fila casilla-fila" for="pv-${esc(p.id)}">
+            <input type="checkbox" id="pv-${esc(p.id)}" data-id="${esc(p.id)}" ${elegidos.has(p.id) ? 'checked' : ''}>
+            <span class="fila-cuerpo">
+              <span class="fila-titulo-texto">${esc(p.nombre)}</span>
+              <span class="fila-detalle">${esc(p.direccion)}${apto ? '' : ` · <span class="aviso-carga">${esc(motivoNoLleva(p, destinoF, vuelta))}</span>`}</span>
+            </span>
+            ${etiquetaTipo(p)}
+          </label>`;
+          })
+          .join('')}</div>`
+        )
+        .join('') || '<p class="texto-tenue">Los demás no tienen destinos pendientes. Lo que agregues con "Agregar destino" se lo podés asignar.</p>';
+    el.querySelector('#pv-ayuda').textContent = lista.length ? 'Ya tildamos los que le quedan por zona. Cambiá lo que quieras.' : '';
+    el.querySelector('#pv-ninguno').classList.toggle('oculto', !elegidos.size);
+    pintarBoton();
+  };
+  const pintarBoton = () => {
+    const b = el.querySelector('#pv-pasar');
+    const f = fDestino();
+    b.textContent = elegidos.size
+      ? `Pasar ${elegidos.size} ${elegidos.size === 1 ? 'destino' : 'destinos'} a ${f ? f.nombre : ''}`
+      : nombreNuevo
+        ? `Listo, sale sin destinos por ahora`
+        : 'Tildá los destinos a pasar';
+    b.disabled = !elegidos.size && !nombreNuevo;
+  };
+
+  el.querySelector('#pv-destino').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-destino]');
+    if (!b) return;
+    destino = b.dataset.destino;
+    sugerir();
+    pintar();
+  });
+  el.querySelector('#pv-lista').addEventListener('change', (e) => {
+    const c = e.target.closest('[data-id]');
+    if (!c) return;
+    if (c.checked) elegidos.add(c.dataset.id);
+    else elegidos.delete(c.dataset.id);
+    el.querySelector('#pv-ninguno').classList.toggle('oculto', !elegidos.size);
+    pintarBoton();
+  });
+  el.querySelector('#pv-ninguno').addEventListener('click', () => {
+    elegidos.clear();
+    pintar();
+  });
+
+  let pasando = false;
+  el.querySelector('#pv-pasar').addEventListener('click', async (e) => {
+    if (pasando) return;
+    if (!elegidos.size) {
+      hoja.cerrar();
+      return;
+    }
+    const f = fDestino();
+    const noPuede = pendientes().filter((p) => elegidos.has(p.id) && f && !puedeLlevar(p, f, vuelta));
+    if (noPuede.length) {
+      const ok = await confirmar({
+        titulo: `${f.nombre} no puede llevar ${noPuede.length === 1 ? noPuede[0].nombre : `${noPuede.length} de los destinos`}`,
+        texto: `${motivoNoLleva(noPuede[0], f, vuelta)}. ¿Se los pasás igual?`,
+        aceptar: 'Pasar igual'
+      });
+      if (!ok) return;
+    }
+    pasando = true;
+    const boton = e.currentTarget;
+    const original = boton.innerHTML;
+    botonCargando(boton, true);
+    try {
+      await pasarDestinos({ equipo, fecha, vuelta, ids: [...elegidos], uid: destino, fijos: new Set(noPuede.map((p) => p.id)) });
+      hoja.cerrar();
+    } catch (err) {
+      pasando = false;
+      botonCargando(boton, false, original);
+      aviso('No se pudo pasar. Revisá la conexión.');
+    }
+  });
+
+  sugerir();
+  pintar();
+}
+
+/* Mueve los destinos y, si la vuelta estaba ordenada, recalcula las rutas tocadas */
+async function pasarDestinos({ equipo, fecha, vuelta, ids, uid, fijos }) {
+  const mover = new Set(ids);
+  // Un retiro y su entrega viajan juntos
+  (vuelta.paradas || []).forEach((p) => {
+    if (paradaHecha(p)) return;
+    if (mover.has(p.id) && p.entregaId) mover.add(p.entregaId);
+    if (p.entregaId && mover.has(p.entregaId)) mover.add(p.id);
+  });
+  const anteriores = new Set();
+  const paradas = (vuelta.paradas || []).map((p) => {
+    if (!mover.has(p.id) || paradaHecha(p)) return p;
+    if (p.fleteroUid && p.fleteroUid !== uid) anteriores.add(p.fleteroUid);
+    const movida = { ...p, fleteroUid: uid, llegada: null };
+    if (fijos.has(p.id)) movida.fleteroFijo = true;
+    else delete movida.fleteroFijo;
+    return movida;
+  });
+  const nombre = (fleterosDelEquipo(equipo).find((f) => f.uid === uid) || {}).nombre || 'el fletero';
+  const activos = [...new Set([...((vuelta.activos && vuelta.activos.length ? vuelta.activos : activosDelDia(vuelta, delDia(equipo, fecha)).map((f) => f.uid))), uid])];
+  await guardarVuelta(equipo.id, fecha, { paradas, activos });
+  if (!vuelta.ordenada) {
+    aviso(`${mover.size === 1 ? '1 destino pasó' : `${mover.size} destinos pasaron`} a ${nombre}`);
+    return;
+  }
+  aviso(`Pasaron a ${nombre}. Recalculando las rutas…`);
+  try {
+    // El que recibe: el orden más conveniente desde donde está ahora
+    let actual = (await obtenerVuelta(equipo.id, fecha)) || { ...vuelta, paradas };
+    await reordenarFletero({ equipo, fecha, vuelta: actual, uid, orden: (equipo.ajustes || {}).orden || 'optimo' });
+    // Los que pasaron destinos: mismo orden, sin esos destinos
+    for (const otro of anteriores) {
+      actual = await obtenerVuelta(equipo.id, fecha);
+      if (!actual) break;
+      const orden = (actual.paradas || [])
+        .filter((p) => p.fleteroUid === otro)
+        .sort((a, b) => (a.orden || 0) - (b.orden || 0))
+        .map((p) => p.id);
+      await reordenarFletero({ equipo, fecha, vuelta: actual, uid: otro, orden: 'manual', ordenManual: orden });
+    }
+    aviso(`Listo: ${nombre} tiene su vuelta ordenada`);
+  } catch (err) {
+    aviso(`Los destinos ya pasaron a ${nombre}, pero no se pudieron recalcular los horarios. ${mensajeError(err)}`);
+  }
+}

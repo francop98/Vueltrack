@@ -13,6 +13,7 @@ import { reprogramar, htmlBotonesHecho, elegirNoEntregado } from './estados.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { ordenConInsercion } from './agregarDestino.js';
 import { editarParada } from './editarParada.js';
+import { anotarQuitados } from './fijos.js';
 import { ICONOS, esc, abrirHoja, aviso, confirmar, fechaISO, fechaLarga, sumarDias, linkGoogleMaps, linkWaze, linkTel, horaDeSegundos } from './ui.js';
 import { textoHorario } from './vuelta.js';
 
@@ -79,10 +80,12 @@ export function editarDestino({ ctx, fecha, vuelta, parada: p }) {
         if (i >= 0) lista[i] = { ...lista[i], ...cambios };
         return lista;
       }),
-    quitar: () =>
-      cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
+    quitar: async () => {
+      await cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
         lista.filter((x) => x.id !== p.id).map((x) => (x.entregaId === p.id ? { ...x, entregaId: null } : x))
-      )
+      );
+      anotarQuitados(ctx.equipo.id, fecha, [p]);
+    }
   });
 }
 
@@ -103,6 +106,7 @@ export async function borrarDestino({ ctx, fecha, parada: p, sinPreguntar = fals
     await cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
       lista.filter((x) => x.id !== p.id).map((x) => (x.entregaId === p.id ? { ...x, entregaId: null } : x))
     );
+    anotarQuitados(ctx.equipo.id, fecha, [p]);
     aviso(`${p.nombre} se borró de la vuelta`);
     return true;
   } catch (err) {

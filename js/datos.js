@@ -268,6 +268,15 @@ export async function guardarVuelta(equipoId, fecha, datos) {
   );
 }
 
+/* Destino fijo que se sacó de la vuelta de ese día: no se vuelve a ofrecer en "Cargar los fijos de hoy" */
+export async function anotarFijosQuitados(equipoId, fecha, clienteIds) {
+  const ids = (clienteIds || []).filter(Boolean);
+  if (!ids.length) return;
+  await alInstante(
+    setDoc(doc(db, 'equipos', equipoId, 'vueltas', fecha), { fecha, fijosQuitados: arrayUnion(...ids), actualizado: serverTimestamp() }, { merge: true })
+  );
+}
+
 /* Reemplaza la vuelta completa (al ordenar, para no dejar rutas viejas) */
 export async function reemplazarVuelta(equipoId, fecha, datos) {
   await alInstante(setDoc(doc(db, 'equipos', equipoId, 'vueltas', fecha), { fecha, ...datos, actualizado: serverTimestamp() }));

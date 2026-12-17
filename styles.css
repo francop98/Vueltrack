@@ -1316,7 +1316,7 @@ fieldset.sin-borde legend {
 
 /* ---------- Menú desplegable lateral ---------- */
 
-.velo.lateral {
+.velo.velo-cajon {
   align-items: stretch;
   justify-content: flex-start;
 }
@@ -1912,8 +1912,7 @@ body:has(.velo) .ingreso {
 
 /* =========================================================
    Computadora (pantallas de 960 px o más)
-   - La barra de abajo queda igual que en el celular (abajo), y el
-     resto de las opciones en el menú ☰, así hay un solo menú.
+   - Un solo menú lateral fijo con todo (ver "Computadora: un solo menú lateral").
    - El contenido usa el ancho: Inicio con el mapa al lado de la
      lista, Armar con la carga a la izquierda y las paradas a la derecha.
    - Las hojas se abren como ventanas en el centro.
@@ -2523,4 +2522,133 @@ button.etiqueta-tipo {
 .etiqueta-guia {
   background: var(--superficie-2);
   color: var(--tinta);
+}
+
+/* =========================================================
+   Computadora: un solo menú lateral fijo con todo
+   (secciones principales + opciones del ☰ + cuenta).
+   En el celular no se ve: siguen la barra de abajo y el ☰.
+   ========================================================= */
+.lateral {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 264px;
+    padding: 22px 14px 16px;
+    background: var(--superficie);
+    border-right: 1px solid var(--linea);
+    overflow-y: auto;
+    z-index: 900;
+  }
+
+  body:has(#nav) .app {
+    margin-left: 264px;
+    width: calc(100% - 264px);
+  }
+
+  body:has(#nav) .nav-inferior,
+  body:has(#nav) #btn-menu,
+  body:has(#nav) .barra-sup .marca {
+    display: none;
+  }
+
+  .lateral-marca {
+    padding: 0 10px 6px;
+  }
+
+  .lateral-equipo {
+    padding: 4px 10px 14px;
+    color: var(--tenue);
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lateral-principal {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--linea);
+    margin-bottom: 4px;
+  }
+
+  .lateral-principal a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: var(--tenue);
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 700;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .lateral-principal a svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .lateral-principal a:hover {
+    background: var(--superficie-2);
+    color: var(--tinta);
+  }
+
+  .lateral-principal a.activo {
+    background: var(--acento-suave);
+    color: var(--acento-suave-texto);
+  }
+
+  .lateral .menu-item {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  .lateral-pie {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--linea);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .lateral-usuario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px 6px;
+    min-width: 0;
+  }
+
+  .lateral-usuario .titulo-bloque {
+    min-width: 0;
+  }
+
+  .lateral-usuario .texto-tenue {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lateral-version {
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }

@@ -125,6 +125,7 @@ export async function iniciarPantalla({ pagina, soloOrganizador = false, alCambi
       pintarNav(pagina, { organizador: ctx.organizador, fletero: ctx.fletero });
       ponerVolver(pagina);
       ctxActual = ctx;
+      pintarLateral(ctx);
       prepararMenu(ctx);
 
       if (primera) {
@@ -255,13 +256,97 @@ const ICONO_CANDADO =
 const ICONO_SALIR =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H4"/></svg>';
 
-export function abrirMenu(ctx) {
-  const velo = document.createElement('div');
-  velo.className = 'velo lateral';
+/* Opciones del menú (las mismas en el cajón del celular y en el lateral de la compu) */
+function htmlOpcionesMenu(ctx) {
   const item = (accion, icono, texto, href) =>
     href
       ? `<a class="menu-item" href="${href}">${icono}<span>${esc(texto)}</span></a>`
       : `<button type="button" class="menu-item" data-accion="${accion}">${icono}<span>${esc(texto)}</span></button>`;
+  const enEquipo = ctx.organizador && ctx.equipo.modo === 'equipo';
+  return `
+      <span class="menu-grupo">Tu trabajo</span>
+      ${enEquipo ? item('', ICONOS.auto, 'Fleteros', '/pages/fleteros.html') : ''}
+      ${enEquipo ? item('', ICONO_CAJA, 'Tipos de bultos', '/pages/bultos.html') : ''}
+      ${item('', ICONOS.equipo, ctx.equipo.modo === 'solo' ? 'Modo de trabajo' : 'Equipo', '/pages/equipo.html')}
+      <span class="menu-grupo">Tu cuenta</span>
+      ${item('', ICONOS.cuenta, 'Mi perfil', '/pages/perfil.html')}
+      ${ctx.fletero ? item('', ICONOS.auto, 'Mi vehículo', '/pages/vehiculo.html') : ''}
+      ${item('seguridad', ICONO_CANDADO, 'Seguridad')}
+      <span class="menu-grupo">Ayuda</span>
+      ${item('guia', ICONOS.ayuda, 'Guía de uso')}
+      <a class="menu-item" href="mailto:${CORREO_CONTACTO}?subject=${encodeURIComponent('Consulta sobre Vueltrack')}">${ICONOS.mensaje}<span>Escribinos</span></a>
+      ${estaInstalada() ? '' : item('instalar', ICONOS.descargar, 'Instalar la app')}`;
+}
+
+/* Acciones del menú. Devuelve true si la manejó. */
+async function accionMenu(accion, ctx, cerrar = () => {}) {
+  if (accion === 'seguridad') {
+    cerrar();
+    abrirSeguridad(ctx);
+  } else if (accion === 'guia') {
+    cerrar();
+    abrirGuia(ctx);
+  } else if (accion === 'instalar') {
+    cerrar();
+    instalarApp();
+  } else if (accion === 'salir') {
+    const ok = await confirmar({ titulo: '¿Cerrar sesión?', texto: 'Vas a tener que volver a ingresar.', aceptar: 'Cerrar sesión' });
+    if (!ok) return;
+    try {
+      ['vueltrack_inicio', 'vueltrack_equipo', 'vueltrack_roles'].forEach((k) => localStorage.removeItem(k));
+    } catch (e) {
+      /* sin almacenamiento */
+    }
+    await signOut(auth);
+    location.replace('/pages/login.html');
+  }
+}
+
+/* ---------- Menú lateral fijo en la computadora ----------
+   Un solo menú con todo: las secciones principales (las mismas de la
+   barra de abajo del celular), las opciones del ☰ y la cuenta.
+   En el celular no se ve (ahí siguen la barra de abajo y el ☰). */
+function pintarLateral(ctx) {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  let lateral = document.getElementById('lateral');
+  if (!lateral) {
+    lateral = document.createElement('aside');
+    lateral.id = 'lateral';
+    lateral.className = 'lateral';
+    lateral.setAttribute('aria-label', 'Menú');
+    document.body.prepend(lateral);
+    lateral.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-accion]');
+      if (b) accionMenu(b.dataset.accion, ctxActual || ctx);
+    });
+  }
+  const principal = nav.querySelector('.nav-inferior-interno');
+  const nombre = ctx.yo.nombre || ctx.usuario.nombre;
+  lateral.innerHTML = `
+    <a class="marca lateral-marca" href="/" aria-label="Vueltrack, inicio">
+      <img src="/assets/icono.svg" alt="">
+      <span class="marca-texto">vuel<span>track</span></span>
+    </a>
+    ${ctx.equipo.modo === 'equipo' && ctx.equipo.nombre ? `<span class="lateral-equipo">${esc(ctx.equipo.nombre)}</span>` : ''}
+    <nav class="lateral-principal" aria-label="Secciones">${principal ? principal.innerHTML : ''}</nav>
+    ${htmlOpcionesMenu(ctx)}
+    <div class="lateral-pie">
+      <div class="lateral-usuario">
+        <span class="iniciales redondo">${esc(iniciales(nombre))}</span>
+        <span class="titulo-bloque">
+          <strong>${esc(nombre)}</strong>
+          <span class="texto-tenue">${esc(ctx.user.email || '')}</span>
+        </span>
+      </div>
+      <button type="button" class="menu-item" data-accion="salir">${ICONO_SALIR}<span>Cerrar sesión</span></button>
+      <span class="texto-tenue lateral-version">Vueltrack v${esc(VERSION_APP)}</span>
+    </div>`;
+}
+
+export function abrirMenu(ctx) {
+  const velo = document.createElement('div');
+  velo.className = 'velo velo-cajon';
   velo.innerHTML = `
     <nav class="cajon" role="dialog" aria-modal="true" aria-label="Menú">
       <div class="cajon-cabecera">
@@ -272,20 +357,9 @@ export function abrirMenu(ctx) {
         </span>
         <button type="button" class="btn-icono sin-borde" data-accion="cerrar" aria-label="Cerrar menú">${ICONOS.cruz}</button>
       </div>
-      <span class="menu-grupo">Tu cuenta</span>
-      ${item('', ICONOS.cuenta, 'Mi perfil', '/pages/perfil.html')}
-      ${ctx.fletero ? item('', ICONOS.auto, 'Mi vehículo', '/pages/vehiculo.html') : ''}
-      ${item('seguridad', ICONO_CANDADO, 'Seguridad')}
-      <span class="menu-grupo">Tu trabajo</span>
-      ${ctx.organizador && ctx.equipo.modo === 'equipo' ? item('', ICONOS.auto, 'Fleteros', '/pages/fleteros.html') : ''}
-      ${ctx.organizador && ctx.equipo.modo === 'equipo' ? item('', ICONO_CAJA, 'Tipos de bultos', '/pages/bultos.html') : ''}
-      ${item('', ICONOS.equipo, ctx.equipo.modo === 'solo' ? 'Modo de trabajo' : 'Equipo', '/pages/equipo.html')}
-      <span class="menu-grupo">Ayuda</span>
-      ${item('guia', ICONOS.ayuda, 'Guía de uso')}
-      <a class="menu-item" href="mailto:${CORREO_CONTACTO}?subject=${encodeURIComponent('Consulta sobre Vueltrack')}">${ICONOS.mensaje}<span>Escribinos: ${CORREO_CONTACTO}</span></a>
-      ${estaInstalada() ? '' : item('instalar', ICONOS.descargar, 'Instalar la app')}
+      ${htmlOpcionesMenu(ctx)}
       <div class="cajon-pie">
-        ${item('salir', ICONO_SALIR, 'Cerrar sesión')}
+        <button type="button" class="menu-item" data-accion="salir">${ICONO_SALIR}<span>Cerrar sesión</span></button>
         <span class="texto-tenue centrado-texto">Vueltrack v${esc(VERSION_APP)}</span>
       </div>
     </nav>`;
@@ -296,38 +370,15 @@ export function abrirMenu(ctx) {
   const teclas = (e) => {
     if (e.key === 'Escape') cerrar();
   };
-  velo.addEventListener('click', async (e) => {
+  velo.addEventListener('click', (e) => {
     if (e.target === velo) {
       cerrar();
       return;
     }
     const b = e.target.closest('[data-accion]');
     if (!b) return;
-    const accion = b.dataset.accion;
-    if (accion === 'cerrar') cerrar();
-    if (accion === 'seguridad') {
-      cerrar();
-      abrirSeguridad(ctx);
-    }
-    if (accion === 'guia') {
-      cerrar();
-      abrirGuia(ctx);
-    }
-    if (accion === 'instalar') {
-      cerrar();
-      instalarApp();
-    }
-    if (accion === 'salir') {
-      const ok = await confirmar({ titulo: '¿Cerrar sesión?', texto: 'Vas a tener que volver a ingresar.', aceptar: 'Cerrar sesión' });
-      if (!ok) return;
-      try {
-        ['vueltrack_inicio', 'vueltrack_equipo', 'vueltrack_roles'].forEach((k) => localStorage.removeItem(k));
-      } catch (e) {
-        /* sin almacenamiento */
-      }
-      await signOut(auth);
-      location.replace('/pages/login.html');
-    }
+    if (b.dataset.accion === 'cerrar') cerrar();
+    else accionMenu(b.dataset.accion, ctx, cerrar);
   });
   document.addEventListener('keydown', teclas);
 

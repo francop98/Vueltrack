@@ -47,7 +47,7 @@ function detalleDe(f) {
     f.base ? `sale desde ${f.base.direccion}` : '',
     (() => {
       const n = clientes.filter((c) => c.fleteroFijo === f.uid).length;
-      return n ? `${n} destinos fijos` : '';
+      return n ? `habitual de ${n} ${n === 1 ? 'cliente' : 'clientes'}` : '';
     })()
   ]
     .filter(Boolean)

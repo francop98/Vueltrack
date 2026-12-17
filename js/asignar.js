@@ -45,6 +45,8 @@ export function sugerirFletero(parada, paradas, todos, vuelta = null) {
   // Solo los que pueden llevar lo que pide la parada (si nadie puede, se avisa en pantalla)
   const aptos = todos.filter((f) => puedeLlevar(parada, f, vuelta));
   const activos = aptos.length ? aptos : todos;
+  // El fletero habitual del cliente, si sale y puede llevarlo
+  if (parada.fleteroHabitual && aptos.some((f) => f.uid === parada.fleteroHabitual)) return parada.fleteroHabitual;
   if (activos.length === 1 || !conUbicacion(parada)) return activos[0].uid;
   const zonas = activos.map((f) => {
     const suyas = paradas.filter((p) => p.id !== parada.id && p.fleteroUid === f.uid && !paradaHecha(p) && conUbicacion(p));

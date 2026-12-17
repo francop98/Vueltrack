@@ -172,9 +172,11 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     const alguno = activos.some((x) => puedeLlevar(prueba, x, vuelta));
     el.querySelector('#ad-sugerido').textContent = !alguno
       ? 'Ninguno de los que salen puede llevar estos bultos o necesita otro vehículo. Elegí a mano o cambiá el vehículo del día en Armar.'
-      : f
-        ? `Sugerido: ${f.nombre}, por la zona, su vehículo y la mercadería que lleva.`
-        : '';
+      : f && prueba.fleteroHabitual === f.uid
+        ? `Sugerido: ${f.nombre}, es su fletero habitual.`
+        : f
+          ? `Sugerido: ${f.nombre}, por la zona, su vehículo y la mercadería que lleva.`
+          : '';
     pintarFleteros();
   };
 

@@ -1,4 +1,4 @@
-# Vueltrack v9.5
+# Vueltrack v9.6
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -91,12 +91,18 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 
 ## Versiones
 
+### v9.6
+- **Fletero habitual, sin obligar días**: en cada cliente, "Fletero habitual" + "¿Cuándo va?": *Cuando lo pido* (no aparece solo; cuando lo cargás se le asigna a ese fletero si sale y puede llevarlo), *Días marcados* o *Todos los días*. Los que ya tenías sin días quedan en "Cuando lo pido" (antes contaban como todos los días).
+- **Un fijo que borrás no vuelve**: si sacás de la vuelta un destino fijo, ese día ya no se ofrece en "Cargar los fijos de hoy". Y el botón tiene "Hoy no" para no cargar ninguno ese día.
+- **Sumar fletero desde Inicio**: para cuando de la nada sale otro. Elegís uno del equipo o uno nuevo (solo por hoy o frecuente) y enseguida tildás qué destinos se lleva de los otros: la app ya trae tildados los que le quedan por zona. Si la vuelta estaba ordenada, se arma su ruta y se recalcula la de los demás.
+- **Pasar varios**: en Inicio, tildás varios destinos pendientes y se los pasás juntos a otro fletero (los retiros con su entrega viajan juntos).
+- **Computadora**: un solo menú lateral fijo con todo: Inicio, Armar, Clientes e Historial arriba, después Fleteros, Tipos de bultos, Equipo, tu cuenta, ayuda y Cerrar sesión. Ya no hay ☰ ni barra de abajo en la compu. En el celular queda igual.
+
 ### v9.5
 - **Retiro o Entrega, bien visible**: botones grandes de color (Retiro azul ↑, Entrega verde ↓). En Armar se elige una vez arriba ("¿Qué estás cargando?") y vale para todo lo que agregues; se recuerda la última elección. En la lista, un toque en la etiqueta lo cambia. En Inicio cada destino muestra su etiqueta de color.
 - **Agregar destino con más datos** (todos opcionales): N° de guía o remito, contacto, teléfono, nota para el fletero y urgente. La guía se ve en Inicio, en el detalle, en el historial, en la hoja de ruta y en el Excel.
 - **Un solo botón para avanzar en Armar: "¡Vamos!"**. Con varios fleteros lleva a repartir (ahí se divide por zona, parejo o a mano); con uno, ordena y va a Inicio. Se sacaron "Dividir por zona" y "Repartir entre fleteros", que hacían lo mismo.
 - **Editar después de armar**: en Inicio, "Editar vuelta" (vuelve a Armar con ese día) y, tocando un destino, "Editar datos" sin desarmar el orden.
-- **Computadora**: un solo menú, igual que en el celular. La barra de Inicio, Armar, Clientes e Historial queda abajo y el resto sigue en el menú ☰.
 
 ### v9.4
 - **Buscar localidad** (zona de trabajo y bienvenida): si el servicio oficial (Georef) no responde o no encuentra, ahora prueba con Google y después con OpenStreetMap. Escribir "bahia blanca" sin tilde funciona. Si falla la conexión lo dice, en vez de "No encontramos esa localidad".

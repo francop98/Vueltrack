@@ -7,6 +7,7 @@ import { selectorBultos, htmlMinimo, conectarMinimo, textoMinimo } from './carga
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { mapaConPin } from './mapa.js';
 import { paradaDesdeCliente, textoHorario, paradaHecha } from './vuelta.js';
+import { cuandoVa } from './fijos.js';
 import {
   ICONOS,
   esc,
@@ -105,7 +106,8 @@ function pintar() {
         ${grupos[letra]
           .map((c) => {
             const fijoDe = c.fleteroFijo ? (fleterosDelEquipo(ctx.equipo).find((f) => f.uid === c.fleteroFijo) || {}).nombre : '';
-            const detalle = [fijoDe ? `Fijo de ${fijoDe}` : '', c.direccion, textoDias(c.dias), textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
+            const cuando = { siempre: 'todos los días', dias: 'sus días', pedido: 'cuando se pide' }[cuandoVa(c)];
+            const detalle = [fijoDe ? `Habitual: ${fijoDe} (${cuando})` : '', c.direccion, textoDias(c.dias), textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
             const esta = pendientesYa.has(c.id);
             return `
             <div class="fila">
@@ -201,19 +203,28 @@ function abrirEditor(cliente) {
       ${
         enEquipo
           ? `<div class="tarjeta seccion">
-        <div class="campo"><label for="c-fijo">Destino fijo de</label>
+        <div class="campo"><label for="c-fijo">Fletero habitual</label>
           <select id="c-fijo">
-            <option value="">Nadie (no es fijo)</option>
+            <option value="">Ninguno</option>
             ${fleterosDelEquipo(ctx.equipo)
               .map((f) => `<option value="${esc(f.uid)}" ${c.fleteroFijo === f.uid ? 'selected' : ''}>${esc(f.nombre)}</option>`)
               .join('')}
           </select>
         </div>
-        <div class="chips ${c.fleteroFijo ? '' : 'oculto'}" id="c-tipo-fijo">
-          <button type="button" class="chip ${c.tipoFijo !== 'retiro' ? 'activo' : ''}" data-tipo-fijo="entrega">Entrega</button>
-          <button type="button" class="chip ${c.tipoFijo === 'retiro' ? 'activo' : ''}" data-tipo-fijo="retiro">Retiro</button>
+        <div class="seccion ${c.fleteroFijo ? '' : 'oculto'}" id="c-fijo-datos">
+          <div class="chips" id="c-tipo-fijo">
+            <button type="button" class="chip ${c.tipoFijo !== 'retiro' ? 'activo' : ''}" data-tipo-fijo="entrega">Entrega</button>
+            <button type="button" class="chip ${c.tipoFijo === 'retiro' ? 'activo' : ''}" data-tipo-fijo="retiro">Retiro</button>
+          </div>
+          <div class="campo"><span class="etiqueta-campo">¿Cuándo va?</span>
+            <div class="segmentado" id="c-cuando" role="group" aria-label="Cuándo va">
+              <button type="button" data-cuando="pedido">Cuando lo pido</button>
+              <button type="button" data-cuando="dias">Días marcados</button>
+              <button type="button" data-cuando="siempre">Todos los días</button>
+            </div>
+          </div>
+          <span class="texto-tenue" id="c-cuando-ayuda"></span>
         </div>
-        <span class="texto-tenue">Aparece en "Cargar los fijos de hoy" (Inicio y Armar) los días marcados arriba; si no marcás días, todos los días.</span>
       </div>`
           : ''
       }
@@ -229,8 +240,28 @@ function abrirEditor(cliente) {
   // Destino fijo: a quién y si es entrega o retiro
   let tipoFijo = c.tipoFijo === 'retiro' ? 'retiro' : 'entrega';
   const selFijo = el.querySelector('#c-fijo');
+  let cuando = cuandoVa(c);
+  const AYUDAS_CUANDO = {
+    pedido: 'No aparece solo. Cuando lo cargás en la vuelta, se le asigna a este fletero (si sale ese día y puede llevarlo).',
+    dias: 'Aparece en "Cargar los fijos de hoy" los días marcados arriba en "Días que le toca".',
+    siempre: 'Aparece en "Cargar los fijos de hoy" todos los días.'
+  };
+  const pintarCuando = () => {
+    el.querySelectorAll('#c-cuando [data-cuando]').forEach((b) => {
+      b.classList.toggle('activo', b.dataset.cuando === cuando);
+      b.setAttribute('aria-pressed', b.dataset.cuando === cuando);
+    });
+    el.querySelector('#c-cuando-ayuda').textContent = AYUDAS_CUANDO[cuando];
+  };
   if (selFijo) {
-    selFijo.addEventListener('change', () => el.querySelector('#c-tipo-fijo').classList.toggle('oculto', !selFijo.value));
+    pintarCuando();
+    el.querySelector('#c-cuando').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cuando]');
+      if (!b) return;
+      cuando = b.dataset.cuando;
+      pintarCuando();
+    });
+    selFijo.addEventListener('change', () => el.querySelector('#c-fijo-datos').classList.toggle('oculto', !selFijo.value));
     el.querySelector('#c-tipo-fijo').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tipo-fijo]');
       if (!b) return;
@@ -297,6 +328,11 @@ function abrirEditor(cliente) {
       return;
     }
     const dias = [...el.querySelectorAll('.casillas input:checked')].map((i) => Number(i.value));
+    if (selFijo && selFijo.value && cuando === 'dias' && !dias.length) {
+      error.textContent = 'Marcá en "Días que le toca" qué días va, o elegí "Cuando lo pido".';
+      error.classList.remove('oculto');
+      return;
+    }
     const bultos = bultosElegidos();
     guardando = true;
     boton.disabled = true;
@@ -317,6 +353,7 @@ function abrirEditor(cliente) {
       vehiculoMinimo: minimoElegido(),
       fleteroFijo: selFijo ? selFijo.value : c.fleteroFijo || '',
       tipoFijo,
+      cuandoFijo: cuando,
       dias
     }).then(
       () => aviso(cliente ? 'Cliente actualizado' : 'Cliente guardado'),

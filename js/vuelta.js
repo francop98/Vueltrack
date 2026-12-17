@@ -24,6 +24,8 @@ export function paradaDesdeCliente(c) {
     urgente: false,
     cargas: [...(c.cargas || [])],
     vehiculoMinimo: c.vehiculoMinimo || '',
+    // Fletero habitual del cliente: si sale ese día y puede llevarlo, va con él
+    fleteroHabitual: c.fleteroFijo || '',
     estado: 'pendiente',
     fleteroUid: null
   };

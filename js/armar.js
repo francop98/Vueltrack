@@ -26,7 +26,7 @@ import { activosDelDia, asignarPendientes, incompatibles } from './asignar.js';
 import { htmlTipo, conectarTipo, tipoRecordado, etiquetaTipo, nombreTipo } from './tipoParada.js';
 import { editarQueLleva, puedeLlevar, noLlevaDelDia, selectorQueLleva, vehiculoDelDia, tipoVehiculo, motivoNoLleva, textoBultos, textoMinimo } from './cargas.js';
 import { insertarEnRutas } from './agregarDestino.js';
-import { fijosPendientes, htmlBotonFijos, cargarFijos } from './fijos.js';
+import { fijosPendientes, htmlBotonFijos, cargarFijos, ocultarFijos, anotarQuitados } from './fijos.js';
 import { direccionesFrecuentes, agregarFrecuente, descartarFrecuente } from './frecuentes.js';
 import {
   ICONOS,
@@ -148,6 +148,10 @@ function pintarFijos() {
   $('caja-fijos').classList.toggle('oculto', !fijosHoy.length);
 }
 $('caja-fijos').addEventListener('click', (e) => {
+  if (e.target.closest('[data-ocultar-fijos]')) {
+    ocultarFijos({ equipo: ctx.equipo, fecha, fijos: fijosHoy });
+    return;
+  }
   if (!e.target.closest('[data-cargar-fijos]')) return;
   cargarFijos({ equipo: ctx.equipo, fecha, vuelta, fijos: fijosHoy });
 });
@@ -715,7 +719,10 @@ function editar(id) {
     equipo: ctx.equipo,
     otras: paradas(),
     guardar: (cambios) => guardarParadas(paradas().map((x) => (x.id === id ? { ...x, ...cambios } : x))),
-    quitar: () => guardarParadas(sinVinculo(paradas().filter((x) => x.id !== id), id))
+    quitar: async () => {
+      await guardarParadas(sinVinculo(paradas().filter((x) => x.id !== id), id));
+      anotarQuitados(ctx.equipo.id, fecha, [p]);
+    }
   });
 }
 
@@ -728,6 +735,7 @@ async function quitarDirecto(id) {
   const p = paradas().find((x) => x.id === id);
   if (!p || !(await confirmarQuitar(p))) return;
   await guardarParadas(sinVinculo(paradas().filter((x) => x.id !== id), id));
+  anotarQuitados(ctx.equipo.id, fecha, [p]);
   aviso('Destino eliminado');
 }
 
