@@ -22,7 +22,8 @@ import { elegirPuntoDeSalida, elegirOrden } from './salida.js';
 import { editarParada, confirmarQuitar } from './editarParada.js';
 import { paradaHecha, paradaDesdeCliente, paradaNueva, copiaParaOtroDia, textoHorario, gruposDeVuelta } from './vuelta.js';
 import { buscarDirecciones } from './rutas.js';
-import { activosDelDia, asignarPendientes, redistribuirPorZona, incompatibles } from './asignar.js';
+import { activosDelDia, asignarPendientes, incompatibles } from './asignar.js';
+import { htmlTipo, conectarTipo, tipoRecordado, etiquetaTipo, nombreTipo } from './tipoParada.js';
 import { editarQueLleva, puedeLlevar, noLlevaDelDia, selectorQueLleva, vehiculoDelDia, tipoVehiculo, motivoNoLleva, textoBultos, textoMinimo } from './cargas.js';
 import { insertarEnRutas } from './agregarDestino.js';
 import { fijosPendientes, htmlBotonFijos, cargarFijos } from './fijos.js';
@@ -192,10 +193,6 @@ function avisarIncompatibles(lista) {
 function pintarSalen() {
   $('bloque-salen').classList.toggle('oculto', !ctx.organizador);
   if (!ctx.organizador) return;
-  // Botón grande: dividir las paradas por zona entre los que salen
-  const pendientesHoy = paradas().filter((p) => !paradaHecha(p)).length;
-  $('btn-redistribuir').classList.toggle('oculto', !hayVarios() || !pendientesHoy);
-  $('btn-redistribuir').innerHTML = `${ICONOS.pin}Dividir por zona entre ${activos().length} fleteros`;
   $('ayuda-salen').textContent = hayVarios()
     ? 'Cada destino que agregues se asigna solo al fletero de esa zona. Tocá el nombre en una parada para cambiarlo.'
     : 'Sumá fleteros y la app reparte cada destino por zona entre los que salen.';
@@ -368,15 +365,6 @@ $('chips-salen').addEventListener('click', async (e) => {
   if (asignadas) aviso(`Reasignamos ${asignadas} ${asignadas === 1 ? 'parada' : 'paradas'}`);
 });
 
-$('btn-redistribuir').addEventListener('click', async () => {
-  if (!paradas().some((p) => !paradaHecha(p))) {
-    aviso('Todavía no hay paradas para dividir');
-    return;
-  }
-  await guardarVuelta(ctx.equipo.id, fecha, { paradas: redistribuirPorZona(paradas(), activos(), vuelta), ordenada: false });
-  aviso(`Dividimos las paradas en ${activos().length} zonas`);
-});
-
 function elegirFletero(paradaId) {
   const p = paradas().find((x) => x.id === paradaId);
   if (!p) return;
@@ -420,6 +408,17 @@ function elegirFletero(paradaId) {
   });
 }
 
+/* ---------- Retiro o entrega: lo que se carga ahora ----------
+   Se elige una vez arriba y vale para todo lo que se agregue
+   (dirección, clientes o varias pegadas). Se recuerda en este celular. */
+$('caja-tipo').innerHTML = htmlTipo('tipo-carga', tipoRecordado(), '¿Qué estás cargando?');
+const pintarEtiquetaDir = (t) => {
+  $('etiqueta-dir').textContent = `Agregar ${nombreTipo(t).toLowerCase()}`;
+};
+const tipoCarga = conectarTipo(document, 'tipo-carga', { tipo: tipoRecordado(), recordar: true, alCambiar: pintarEtiquetaDir });
+pintarEtiquetaDir(tipoCarga());
+const conTipo = (p) => ({ ...p, tipo: tipoCarga() });
+
 /* ---------- Buscador de direcciones sueltas ---------- */
 
 const buscador = crearBuscador($('dir'), {
@@ -434,15 +433,16 @@ const buscador = crearBuscador($('dir'), {
         aviso('Ya está pendiente en la vuelta');
         return;
       }
-      await guardarParadas([...paradas(), paradaDesdeCliente(cliente)]);
-      aviso(`${cliente.nombre} sumado a la vuelta`);
+      await guardarParadas([...paradas(), conTipo(paradaDesdeCliente(cliente))]);
+      aviso(`${nombreTipo(tipoCarga())} en ${cliente.nombre} sumado a la vuelta`);
       return;
     }
     const nueva = paradaNueva({
       nombre: r.nombre || r.direccion,
       direccion: r.direccion || r.nombre,
       lat: r.lat,
-      lng: r.lng
+      lng: r.lng,
+      tipo: tipoCarga()
     });
     buscador.limpiar();
     await guardarParadas([...paradas(), nueva]);
@@ -451,7 +451,7 @@ const buscador = crearBuscador($('dir'), {
       aviso('No tenemos esa altura exacta: arrastrá el pin hasta la puerta');
       setTimeout(() => editar(nueva.id), 300);
     } else {
-      aviso('Parada agregada');
+      aviso(`${nombreTipo(tipoCarga())} agregado`);
     }
   }
 });
@@ -543,7 +543,7 @@ $('btn-elegir-clientes').addEventListener('click', () => {
     if (agregando || !elegidos.size) return;
     agregando = true;
     const nuevos = clientes.filter((c) => elegidos.has(c.id) && !idsClientesPendientes().has(c.id));
-    await guardarParadas([...paradas(), ...nuevos.map(paradaDesdeCliente)]);
+    await guardarParadas([...paradas(), ...nuevos.map((c) => conTipo(paradaDesdeCliente(c)))]);
     hoja.cerrar();
     aviso(nuevos.length === 1 ? `Sumaste a ${nuevos[0].nombre}` : `Sumaste ${nuevos.length} clientes`);
   });
@@ -613,8 +613,8 @@ function pintarParadas() {
     .map((p) => {
       const entrega = p.tipo === 'retiro' && p.entregaId ? porId.get(p.entregaId) : null;
       const detalle = [
-        p.tipo === 'retiro' ? 'Retiro' : '',
         p.urgente ? 'Urgente' : '',
+        p.guia ? `Guía ${p.guia}` : '',
         p.direccion,
         textoHorario(p),
         textoBultos(p),
@@ -627,13 +627,14 @@ function pintarParadas() {
       return `
       <div class="fila ${problema ? 'fila-conflicto' : ''}">
         <button type="button" class="fila enlace-plano sin-padding" data-editar="${esc(p.id)}">
-          <span class="numero ${paradaHecha(p) ? 'ok' : p.tipo === 'retiro' ? 'retiro' : ''}">${paradaHecha(p) ? ICONOS.check : ordenada && p.orden ? p.orden : ICONOS.pin}</span>
+          <span class="numero ${paradaHecha(p) ? 'ok' : p.tipo === 'retiro' ? 'retiro' : 'entrega'}">${paradaHecha(p) ? ICONOS.check : ordenada && p.orden ? p.orden : ICONOS.pin}</span>
           <span class="fila-cuerpo">
             <span class="fila-titulo-texto">${esc(p.nombre)}</span>
             <span class="fila-detalle">${esc(detalle)}</span>
             ${problema ? `<span class="texto-conflicto">⚠ ${esc(problema)}</span>` : ''}
           </span>
         </button>
+        ${paradaHecha(p) ? '' : etiquetaTipo(p, 'data-cambiar-tipo')}
         ${filaFletero(p)}
         <button type="button" class="btn-icono sin-borde btn-peligro" data-quitar="${esc(p.id)}" aria-label="Eliminar ${esc(p.nombre)}">${ICONOS.basura}</button>
       </div>`;
@@ -669,6 +670,11 @@ function filaFletero(p) {
 }
 
 $('lista-paradas').addEventListener('click', (e) => {
+  const cambiar = e.target.closest('[data-cambiar-tipo]');
+  if (cambiar) {
+    cambiarTipo(cambiar.dataset.cambiarTipo);
+    return;
+  }
   const fletero = e.target.closest('[data-fletero]');
   if (fletero) {
     elegirFletero(fletero.dataset.fletero);
@@ -682,6 +688,24 @@ $('lista-paradas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-editar]');
   if (b) editar(b.dataset.editar);
 });
+
+/* Un toque en la etiqueta: Retiro ⇄ Entrega (no desarma el orden) */
+async function cambiarTipo(id) {
+  const p = paradas().find((x) => x.id === id);
+  if (!p) return;
+  const tipo = p.tipo === 'entrega' ? 'retiro' : 'entrega';
+  const lista = paradas().map((x) => {
+    if (x.id === id) return { ...x, tipo, entregaId: tipo === 'retiro' ? x.entregaId || null : null };
+    // Si deja de ser entrega, el retiro que apuntaba a ella queda sin entrega
+    return tipo === 'retiro' && x.entregaId === id ? { ...x, entregaId: null } : x;
+  });
+  try {
+    await guardarVuelta(ctx.equipo.id, fecha, { paradas: lista });
+    aviso(`${p.nombre}: ahora es ${nombreTipo(tipo).toLowerCase()}`);
+  } catch (e) {
+    aviso('No se pudo cambiar. Revisá la conexión.');
+  }
+}
 
 function editar(id) {
   const p = paradas().find((x) => x.id === id);
@@ -838,11 +862,11 @@ $('btn-pegar').addEventListener('click', () => {
   });
   el.querySelector('#pg-agregar').addEventListener('click', async () => {
     const nuevas = encontradas.map(({ linea, r }) =>
-      paradaNueva({ nombre: r.nombre || linea, direccion: r.direccion || r.nombre || linea, lat: r.lat, lng: r.lng })
+      paradaNueva({ nombre: r.nombre || linea, direccion: r.direccion || r.nombre || linea, lat: r.lat, lng: r.lng, tipo: tipoCarga() })
     );
     await guardarParadas([...paradas(), ...nuevas]);
     hoja.cerrar();
-    aviso(`Agregaste ${nuevas.length} paradas. Revisá que estén bien ubicadas.`);
+    aviso(`Agregaste ${nuevas.length} ${tipoCarga() === 'entrega' ? 'entregas' : 'retiros'}. Revisá que estén bien ubicados.`);
   });
 });
 
@@ -926,11 +950,14 @@ $('btn-orden').addEventListener('click', () =>
 /* ---------- Ordenar / repartir ---------- */
 
 function pintarBotones() {
-  const fleteros = fleterosDelEquipo(ctx.equipo);
   const hay = paradas().some((p) => !paradaHecha(p));
   $('btn-ordenar').disabled = !hay;
-  $('btn-repartir').classList.toggle('oculto', fleteros.length < 2 || !hay);
-  $('btn-repartir').href = `/pages/repartir.html?fecha=${fecha}`;
+  // Un solo botón para avanzar: con varios fleteros lleva a repartir; con uno, ordena y va a Inicio
+  $('ayuda-vamos').textContent = !hay
+    ? 'Cargá al menos un destino para seguir.'
+    : hayVarios()
+      ? `Sigue a repartir entre ${activos().length} fleteros y ordenar la vuelta de cada uno.`
+      : 'Ordena la vuelta y te lleva a Inicio.';
 }
 
 $('btn-ordenar').addEventListener('click', async () => {
@@ -939,7 +966,7 @@ $('btn-ordenar').addEventListener('click', async () => {
     elegirPuntoDeSalida(ctx.equipo);
     return;
   }
-  const fleteros = fleterosDelEquipo(ctx.equipo);
+  const fleteros = fleterosEquipo();
   if (fleteros.length > 1) {
     location.href = `/pages/repartir.html?fecha=${fecha}`;
     return;

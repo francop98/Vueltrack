@@ -11,6 +11,7 @@ import { paradaNueva, paradaDesdeCliente, paradaHecha } from './vuelta.js';
 import { activosDelDia, sugerirFletero } from './asignar.js';
 import { selectorBultos, puedeLlevar, motivoNoLleva, htmlMinimo, conectarMinimo } from './cargas.js';
 import { reordenarFletero, mensajeError, baseDeFletero } from './ordenar.js';
+import { htmlTipo, conectarTipo, nombreTipo } from './tipoParada.js';
 import { esc, abrirHoja, aviso, confirmar } from './ui.js';
 
 function km(a, b) {
@@ -114,25 +115,30 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   const hoja = abrirHoja({
     titulo: 'Agregar destino',
     html: `
+      ${htmlTipo('ad-tipo', 'retiro', '¿Qué es?')}
       ${htmlBuscador('ad-dir', 'Dirección o cliente', 'Dirección, cliente o nombre del lugar')}
       <div id="ad-paso2" class="seccion oculto">
         <div class="campo"><label for="ad-nombre">Nombre</label><input id="ad-nombre" placeholder="Nombre del destino" autocomplete="off"></div>
-        <div class="campo"><span class="etiqueta-campo">Tipo</span>
-          <div class="chips" id="ad-tipo">
-            <button type="button" class="chip activo" data-tipo="retiro" aria-pressed="true">Retiro</button>
-            <button type="button" class="chip" data-tipo="entrega" aria-pressed="false">Entrega</button>
-          </div>
-        </div>
         <div class="grilla-2 siempre">
           <div class="campo"><label for="ad-desde">Recibe desde</label><input id="ad-desde" type="time" class="input"></div>
           <div class="campo"><label for="ad-hasta">Cierra (tope)</label><input id="ad-hasta" type="time" class="input"></div>
         </div>
         <div id="ad-cargas" class="seccion"></div>
+        <div class="datos-extra">
+          <span class="etiqueta-campo" id="ad-titulo-datos">Datos del retiro (opcional)</span>
+          <div class="campo"><label for="ad-guia">N° de guía o remito</label><input id="ad-guia" inputmode="text" placeholder="Ej.: 0001-00012345" autocomplete="off"></div>
+          <div class="grilla-2 siempre">
+            <div class="campo"><label for="ad-contacto">Contacto</label><input id="ad-contacto" placeholder="Quién recibe" autocomplete="off"></div>
+            <div class="campo"><label for="ad-tel">Teléfono</label><input id="ad-tel" type="tel" inputmode="tel" placeholder="Celular" autocomplete="off"></div>
+          </div>
+          <div class="campo"><label for="ad-nota">Nota para el fletero</label><textarea id="ad-nota" rows="2" placeholder="Ej.: tocar timbre en portón, pedir por Juan"></textarea></div>
+          <label class="interruptor tarjeta" for="ad-urgente"><span class="etiqueta-campo">Urgente (va primero)</span><input type="checkbox" id="ad-urgente"></label>
+        </div>
         <div class="campo ${varios ? '' : 'oculto'}"><span class="etiqueta-campo">Fletero</span>
           <div class="chips" id="ad-fleteros"></div>
           <span class="texto-tenue" id="ad-sugerido"></span>
         </div>
-        <button type="button" class="btn btn-primario btn-grande" id="ad-agregar">Agregar a la vuelta</button>
+        <button type="button" class="btn btn-primario btn-grande" id="ad-agregar">Agregar retiro a la vuelta</button>
       </div>`,
     alCerrar: () => cortar && cortar()
   });
@@ -140,7 +146,12 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
   cortar = escucharClientes(equipo.id, (lista) => {
     clientes = lista;
   });
-  let tipo = 'retiro';
+  const pintarTextosTipo = (t) => {
+    const n = nombreTipo(t).toLowerCase();
+    el.querySelector('#ad-titulo-datos').textContent = `Datos ${t === 'entrega' ? 'de la' : 'del'} ${n} (opcional)`;
+    el.querySelector('#ad-agregar').textContent = `Agregar ${n} a la vuelta`;
+  };
+  const tipoElegido = conectarTipo(el, 'ad-tipo', { tipo: 'retiro', alCambiar: pintarTextosTipo });
 
   const pintarFleteros = () => {
     if (!varios || !elegido) return;
@@ -172,6 +183,9 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     el.querySelector('#ad-nombre').value = elegido.nombre;
     el.querySelector('#ad-desde').value = elegido.desde || '';
     el.querySelector('#ad-hasta').value = elegido.hasta || '';
+    el.querySelector('#ad-tel').value = elegido.telefono || '';
+    el.querySelector('#ad-contacto').value = elegido.contacto || '';
+    el.querySelector('#ad-nota').value = elegido.nota || '';
     // Bultos con su mercadería (y vehículo que necesita): con eso se sugiere el fletero
     const enEquipo = equipo.modo === 'equipo';
     const sel = selectorBultos(equipo, elegido, { id: 'ad-b', titulo: 'Tipo de bulto', conCantidad: true });
@@ -200,16 +214,6 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     }
   });
 
-  el.querySelector('#ad-tipo').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-tipo]');
-    if (!b) return;
-    tipo = b.dataset.tipo;
-    el.querySelectorAll('#ad-tipo [data-tipo]').forEach((x) => {
-      x.classList.toggle('activo', x === b);
-      x.setAttribute('aria-pressed', x === b);
-    });
-  });
-
   el.querySelector('#ad-fleteros').addEventListener('click', (e) => {
     const b = e.target.closest('[data-uid]');
     if (!b) return;
@@ -231,9 +235,14 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     const nueva = {
       ...elegido,
       nombre: el.querySelector('#ad-nombre').value.trim() || elegido.direccion,
-      tipo,
+      tipo: tipoElegido(),
       desde,
       hasta,
+      guia: el.querySelector('#ad-guia').value.trim(),
+      contacto: el.querySelector('#ad-contacto').value.trim(),
+      telefono: el.querySelector('#ad-tel').value.trim(),
+      nota: el.querySelector('#ad-nota').value.trim(),
+      urgente: el.querySelector('#ad-urgente').checked,
       ...bultosElegidos(),
       vehiculoMinimo: minimoElegido(),
       fleteroUid: uid

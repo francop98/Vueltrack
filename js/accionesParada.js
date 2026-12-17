@@ -12,6 +12,7 @@ import { puedeLlevar, motivoNoLleva, textoBultos, textoMinimo } from './cargas.j
 import { reprogramar, htmlBotonesHecho, elegirNoEntregado } from './estados.js';
 import { reordenarFletero, mensajeError } from './ordenar.js';
 import { ordenConInsercion } from './agregarDestino.js';
+import { editarParada } from './editarParada.js';
 import { ICONOS, esc, abrirHoja, aviso, confirmar, fechaISO, fechaLarga, sumarDias, linkGoogleMaps, linkWaze, linkTel, horaDeSegundos } from './ui.js';
 import { textoHorario } from './vuelta.js';
 
@@ -21,6 +22,8 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
   const f = fleterosDelEquipo(ctx.equipo).find((x) => x.uid === p.fleteroUid);
   const resumen = [
     p.tipo === 'retiro' ? 'Retiro' : 'Entrega',
+    p.guia ? `Guía ${p.guia}` : '',
+    p.contacto ? `Contacto: ${p.contacto}` : '',
     p.llegada != null ? `llegás ${horaDeSegundos(p.llegada)}` : '',
     textoHorario(p),
     textoBultos(p),
@@ -38,6 +41,7 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
       </div>
       ${puedeMarcar ? htmlBotonesHecho(p) : ''}
       ${puedeMarcar ? '<button type="button" class="btn" data-a="no">No se pudo</button>' : ''}
+      ${puedeGestionar ? `<button type="button" class="btn btn-contorno" data-a="editar">${ICONOS.lapiz}Editar datos</button>` : ''}
       <div class="acciones-destino">
         <a class="accion-destino" href="${linkGoogleMaps(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}<span>Maps</span></a>
         <a class="accion-destino" href="${linkWaze(p.lat, p.lng)}" target="_blank" rel="noopener">${ICONOS.navegar}<span>Waze</span></a>
@@ -55,9 +59,30 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
     hoja.cerrar();
     if (accion === 'entregado' || accion === 'retirado') alHecho(p.id, accion);
     else if (accion === 'no') elegirNoEntregado(ctx, fecha, vuelta, p);
+    else if (accion === 'editar') editarDestino({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'reasignar') reasignarDestino({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'otro-dia') reprogramarDestino({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'borrar') alBorrar(p.id);
+  });
+}
+
+/* ---------- Editar (por si algo se cargó mal al armar) ----------
+   Guarda sobre la vuelta ya armada sin desarmar el orden. */
+export function editarDestino({ ctx, fecha, vuelta, parada: p }) {
+  editarParada({
+    parada: p,
+    equipo: ctx.equipo,
+    ordenada: !!(vuelta && vuelta.ordenada),
+    otras: (vuelta && vuelta.paradas) || [],
+    guardar: (cambios) =>
+      cambiarParada(ctx.equipo.id, fecha, p.id, (lista, i) => {
+        if (i >= 0) lista[i] = { ...lista[i], ...cambios };
+        return lista;
+      }),
+    quitar: () =>
+      cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
+        lista.filter((x) => x.id !== p.id).map((x) => (x.entregaId === p.id ? { ...x, entregaId: null } : x))
+      )
   });
 }
 

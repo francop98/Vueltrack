@@ -13,6 +13,7 @@ import { reordenarFletero, mensajeError, nombreOrden, ORDENES } from './ordenar.
 import { elegirOrden } from './salida.js';
 import { abrirAgregarDestino } from './agregarDestino.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
+import { etiquetaTipo } from './tipoParada.js';
 import { miUbicacion } from './rutas.js';
 import { abrirGuia, guiaVista } from './guia.js';
 import { instalarApp, sePuedeInstalar } from './instalar.js';
@@ -120,7 +121,8 @@ function pintar() {
   mostrar('vacio', false);
   mostrar('stats', true);
   mostrar('bloque-lista', true);
-  mostrar('link-editar', ctx.organizador);
+  mostrar('link-editar', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
+  $('link-editar').href = `/pages/armar.html?fecha=${fecha}`;
   // Sumar destinos a la vuelta ya armada: quien organiza o el fletero independiente
   mostrar('btn-agregar-destino', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
 
@@ -211,7 +213,7 @@ function pintarProxima(grupos) {
       <div class="titulo-bloque">
         <span class="acento">Próxima parada · ${p.numero} de ${grupo.paradas.length}${grupos.length > 1 && filtro === 'todos' ? ` · ${esc(grupo.nombre)}` : ''}</span>
         <strong id="proxima-nombre" class="subtitulo">${esc(p.nombre)}</strong>
-        <span class="tenue">${p.tipo === 'retiro' ? 'Retiro · ' : ''}${esc(p.direccion)}${textoHorario(p) ? ` · ${esc(textoHorario(p))}` : ''}</span>
+        <span class="tenue">${p.tipo === 'retiro' ? 'Retiro' : 'Entrega'} · ${esc(p.direccion)}${textoHorario(p) ? ` · ${esc(textoHorario(p))}` : ''}</span>
       </div>
       <div class="titulo-bloque">
         <strong class="subtitulo">${horaDeSegundos(p.llegada)}</strong>
@@ -245,13 +247,14 @@ function filaParada(p) {
   const horario = textoHorario(p);
   const resumen = [p.llegada != null ? horaDeSegundos(p.llegada) : '', p.direccion, horario].filter(Boolean).join(' · ');
   const etiquetas = [
-    `<span class="etiqueta ${p.tipo === 'retiro' ? 'etiqueta-azul' : 'etiqueta-verde'}">${p.tipo === 'retiro' ? 'retiro' : 'entrega'}</span>`,
+    etiquetaTipo(p),
+    p.guia ? `<span class="etiqueta etiqueta-guia">Guía ${esc(p.guia)}</span>` : '',
     p.urgente ? '<span class="etiqueta etiqueta-acento">urgente</span>' : ''
   ].join('');
   const frente = `
     <div class="fila fila-destino ${p.actual ? 'actual' : ''} ${deslizable(p) ? 'fila-frente' : ''}" data-fila="${esc(p.id)}">
       <button type="button" class="fila enlace-plano sin-padding" data-abrir="${esc(p.id)}" aria-label="Opciones de ${esc(p.nombre)}">
-        <span class="numero ${p.tipo === 'retiro' ? 'retiro' : ''}">${p.numero}</span>
+        <span class="numero ${p.tipo === 'retiro' ? 'retiro' : 'entrega'}">${p.numero}</span>
         <span class="fila-cuerpo">
           <span class="fila-titulo-texto">${esc(p.nombre)}</span>
           <span class="fila-detalle">${esc(resumen)}</span>
@@ -558,7 +561,7 @@ function htmlArrastre(grupo) {
         .map(
           (p, i) => `
         <div class="fila fila-arrastre" data-id="${esc(p.id)}">
-          <span class="numero ${p.tipo === 'retiro' ? 'retiro' : ''}">${i + 1}</span>
+          <span class="numero ${p.tipo === 'retiro' ? 'retiro' : 'entrega'}">${i + 1}</span>
           <span class="fila-cuerpo">
             <span class="fila-titulo-texto">${esc(p.nombre)}</span>
             <span class="fila-detalle">${esc(p.direccion)}</span>

@@ -347,12 +347,13 @@ function nombreDelFiltro() {
 
 $('btn-excel').addEventListener('click', () => {
   const [desde, hasta] = fechasDelRango();
-  const encabezado = ['Fecha', 'Fletero', 'Orden', 'Tipo', 'Nombre', 'Dirección', 'Resultado', 'Hora', 'Motivo', 'Marcó', 'Bultos', 'Carga', 'Llegada estimada', 'Comprobante'];
+  const encabezado = ['Fecha', 'Fletero', 'Orden', 'Tipo', 'Guía', 'Nombre', 'Dirección', 'Resultado', 'Hora', 'Motivo', 'Marcó', 'Bultos', 'Carga', 'Llegada estimada', 'Comprobante'];
   const filas = datos.detalle.map(({ fecha, fletero: nombre, uid, p }) => [
     fecha,
     nombre,
     p.orden || '',
     p.tipo === 'retiro' ? 'Retiro' : 'Entrega',
+    p.guia || '',
     p.nombre,
     p.direccion,
     resultado(p).texto,
@@ -435,6 +436,7 @@ $('btn-pdf').addEventListener('click', async () => {
               nombre: p.nombre,
               detalle: [
                 p.tipo === 'retiro' ? 'Retiro' : 'Entrega',
+                p.guia ? `Guía ${p.guia}` : '',
                 p.direccion,
                 (p.cargas || []).join(', '),
                 p.motivo && p.estado !== 'entregado' ? p.motivo : '',

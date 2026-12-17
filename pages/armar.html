@@ -44,11 +44,12 @@
         <h2 class="subtitulo">¿Quiénes salen este día?</h2>
         <div class="chips" id="chips-salen" role="group" aria-label="Fleteros que salen"></div>
         <p class="texto-tenue" id="ayuda-salen"></p>
-        <button type="button" class="btn btn-grande btn-zona oculto" id="btn-redistribuir"></button>
       </section>
 
+      <div id="caja-tipo"></div>
+
       <div class="campo buscador">
-        <label for="dir">Agregar destino</label>
+        <label for="dir" id="etiqueta-dir">Agregar retiro</label>
         <div class="buscador-caja">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input id="dir" placeholder="Dirección o nombre del lugar">
@@ -134,10 +135,10 @@
 
       <div class="seccion">
         <button type="button" class="btn btn-primario btn-grande" id="btn-ordenar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>
-          Ordenar la vuelta
+          ¡Vamos!
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
-        <a class="btn btn-contorno oculto" id="btn-repartir" href="/pages/repartir.html">Repartir entre fleteros</a>
+        <p class="texto-tenue centrado-texto" id="ayuda-vamos"></p>
       </div>
     </main>
   </div>

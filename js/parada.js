@@ -73,7 +73,9 @@ function pintar() {
   document.title = `Vueltrack — ${p.nombre}`;
 
   const pastillas = [];
-  if (p.tipo === 'retiro') pastillas.push('Retiro');
+  pastillas.push(p.tipo === 'retiro' ? 'Retiro' : 'Entrega');
+  if (p.guia) pastillas.push(`Guía ${p.guia}`);
+  if (p.contacto) pastillas.push(`Contacto: ${p.contacto}`);
   if (p.llegada != null && !paradaHecha(p)) pastillas.push(`Llegás ${horaDeSegundos(p.llegada)}`);
   if (textoHorario(p)) pastillas.push(textoHorario(p).replace(/^./, (c) => c.toUpperCase()));
   if (textoBultos(p)) pastillas.push(textoBultos(p));

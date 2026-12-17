@@ -8,6 +8,7 @@ import { recordarLugar } from './lugares.js';
 import { corregirUbicacionCliente } from './datos.js';
 import { ICONOS, esc, abrirHoja, aviso, confirmar } from './ui.js';
 import { selectorBultos, htmlMinimo, conectarMinimo } from './cargas.js';
+import { htmlTipo, conectarTipo } from './tipoParada.js';
 
 /* Confirmación antes de quitar un destino */
 export async function confirmarQuitar(parada) {
@@ -40,13 +41,7 @@ export function editarParada({ parada: p, equipo, guardar, quitar, ordenada = fa
       ${htmlBuscador('ep-direccion', 'Dirección', 'Dirección o nombre del lugar', p.direccion)}
       <div class="mapa chico"><div class="mapa-lienzo" id="ep-mapa"></div></div>
       <span class="texto-tenue">Si el pin no está en la puerta, arrastralo o tocá el lugar correcto en el mapa.</span>
-      <fieldset class="campo sin-borde">
-        <legend class="etiqueta-campo">Tipo de parada</legend>
-        <div class="casillas">
-          <label class="casilla"><input type="radio" name="ep-tipo" value="retiro" ${p.tipo !== 'entrega' ? 'checked' : ''}><span>Retiro</span></label>
-          <label class="casilla"><input type="radio" name="ep-tipo" value="entrega" ${p.tipo === 'entrega' ? 'checked' : ''}><span>Entrega</span></label>
-        </div>
-      </fieldset>
+      ${htmlTipo('ep-tipo', p.tipo, 'Tipo de parada')}
       <div class="campo ${p.tipo !== 'entrega' ? '' : 'oculto'}" id="ep-entrega-caja">
         <label for="ep-entrega">Lo que retirás se entrega en</label>
         <select id="ep-entrega" class="input">
@@ -58,7 +53,11 @@ export function editarParada({ parada: p, equipo, guardar, quitar, ordenada = fa
         </select>
         <span class="texto-tenue">El orden respeta que primero retirás y después entregás.</span>
       </div>
-      <div class="campo"><label for="ep-tel">Teléfono</label><input id="ep-tel" type="tel" inputmode="tel" value="${esc(p.telefono)}" placeholder="Celular"></div>
+      <div class="campo"><label for="ep-guia">N° de guía o remito</label><input id="ep-guia" value="${esc(p.guia || '')}" placeholder="Ej.: 0001-00012345" autocomplete="off"></div>
+      <div class="grilla-2 siempre">
+        <div class="campo"><label for="ep-contacto">Contacto</label><input id="ep-contacto" value="${esc(p.contacto || '')}" placeholder="Quién recibe" autocomplete="off"></div>
+        <div class="campo"><label for="ep-tel">Teléfono</label><input id="ep-tel" type="tel" inputmode="tel" value="${esc(p.telefono)}" placeholder="Celular"></div>
+      </div>
       ${bultosSel.html}
       <div class="grilla-2 siempre">
         <div class="campo"><label for="ep-desde">Recibe desde</label><input id="ep-desde" type="time" value="${esc(p.desde || '')}"></div>
@@ -74,11 +73,10 @@ export function editarParada({ parada: p, equipo, guardar, quitar, ordenada = fa
   const bultosElegidos = bultosSel.conectar(el);
   const minimoElegido = conCargas ? conectarMinimo(el, 'ep-minimo', p.vehiculoMinimo) : () => p.vehiculoMinimo || '';
 
-  el.querySelectorAll('input[name="ep-tipo"]').forEach((r) =>
-    r.addEventListener('change', () => {
-      el.querySelector('#ep-entrega-caja').classList.toggle('oculto', el.querySelector('input[name="ep-tipo"]:checked').value !== 'retiro');
-    })
-  );
+  const tipoElegido = conectarTipo(el, 'ep-tipo', {
+    tipo: p.tipo,
+    alCambiar: (t) => el.querySelector('#ep-entrega-caja').classList.toggle('oculto', t !== 'retiro')
+  });
 
   const pin = mapaConPin(el.querySelector('#ep-mapa'), { lat: p.lat, lng: p.lng }, (lat, lng) => {
     ubicacion = { ...ubicacion, lat, lng };
@@ -107,7 +105,9 @@ export function editarParada({ parada: p, equipo, guardar, quitar, ordenada = fa
       telefono: el.querySelector('#ep-tel').value.trim(),
       desde: el.querySelector('#ep-desde').value,
       hasta: el.querySelector('#ep-hasta').value,
-      tipo: el.querySelector('input[name="ep-tipo"]:checked').value,
+      tipo: tipoElegido(),
+      guia: el.querySelector('#ep-guia').value.trim(),
+      contacto: el.querySelector('#ep-contacto').value.trim(),
       nota: el.querySelector('#ep-nota').value.trim(),
       urgente: el.querySelector('#ep-urgente').checked,
       ...bultosElegidos(),
