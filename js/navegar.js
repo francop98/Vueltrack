@@ -15,9 +15,9 @@ export const ICONO_WHATSAPP =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.4 8.4 0 0 1-12.4 7.4L3.5 20.5l1.5-4A8.4 8.4 0 1 1 20 11.6z"/><path d="M9 8.6c.2 2.6 3.7 6.1 6.3 6.4l1.2-1.4-2-1-1 .9c-1-.4-2.6-2-3-3l.9-1-1-2z"/></svg>';
 
 export const APPS_MAPAS = {
-  google: { nombre: 'Google Maps', link: (p) => linkGoogleMaps(p.lat, p.lng) },
-  waze: { nombre: 'Waze', link: (p) => linkWaze(p.lat, p.lng) },
-  apple: { nombre: 'Mapas de Apple', link: (p) => `https://maps.apple.com/?daddr=${p.lat},${p.lng}&dirflg=d` }
+  google: { nombre: 'Google Maps', detalle: 'La más usada. Tránsito en vivo y varias paradas en un recorrido', link: (p) => linkGoogleMaps(p.lat, p.lng) },
+  waze: { nombre: 'Waze', detalle: 'Avisos de tránsito, controles y cortes en tiempo real', link: (p) => linkWaze(p.lat, p.lng) },
+  apple: { nombre: 'Mapas de Apple', detalle: 'Viene en el iPhone. No anda en Android', link: (p) => `https://maps.apple.com/?daddr=${p.lat},${p.lng}&dirflg=d` }
 };
 
 export function appMapas() {
@@ -63,11 +63,11 @@ function elegirApp(p) {
   const hoja = abrirHoja({
     titulo: '¿Con qué app?',
     html: `
-      <div class="lista">${Object.entries(APPS_MAPAS)
+      <div class="seccion">${Object.entries(APPS_MAPAS)
         .map(
           ([clave, a]) => `
-        <a class="fila" href="${esc(a.link(p))}" target="_blank" rel="noopener" data-app="${clave}">
-          ${ICONOS.navegar}<span class="fila-cuerpo"><span class="fila-titulo-texto">${esc(a.nombre)}</span></span>
+        <a class="opcion-lista" href="${esc(a.link(p))}" target="_blank" rel="noopener" data-app="${clave}">
+          ${ICONOS.navegar}<span><strong>${esc(a.nombre)}</strong><span>${esc(a.detalle)}</span></span>
         </a>`
         )
         .join('')}</div>

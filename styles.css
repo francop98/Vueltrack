@@ -1204,9 +1204,26 @@ fieldset.sin-borde legend {
   border-color: var(--acento);
 }
 
+.opcion-lista > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--acento);
+}
+
+.opcion-lista:hover {
+  border-color: var(--destacado-2);
+}
+
+a.opcion-lista {
+  text-decoration: none;
+  color: var(--tinta);
+}
+
 .opcion-lista strong {
   display: block;
   font-size: 14px;
+  color: var(--tinta);
 }
 
 .opcion-lista span {
@@ -2897,4 +2914,12 @@ button.etiqueta-tipo {
   border-color: var(--acento);
   background: var(--acento-suave);
   color: var(--acento-suave-texto);
+}
+
+/* Red de seguridad: un ícono dentro de un botón, link u opción nunca se agranda solo.
+   (:where no suma prioridad: cualquier regla con clase lo puede cambiar) */
+:where(button, a, label, summary) svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }

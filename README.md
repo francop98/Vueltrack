@@ -1,4 +1,4 @@
-# Vueltrack v9.9
+# Vueltrack v10.0
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,10 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v10.0
+- **Hojas con opciones, prolijas en toda la app**: "¿Con qué app?" (Buscar en Maps) ahora muestra cada app con su descripción y un ícono chico. Se arregló lo mismo en "Orden de las paradas" (Reordenar), que también tenía íconos gigantes.
+- **Red de seguridad**: ningún ícono dentro de un botón, link u opción puede agrandarse solo. Se revisaron todas las hojas de opciones (orden, apps de mapas, opciones del destino, reasignar, otro día, todavía no se pudo, sumar fletero, pasar destinos, agregar y editar destino) en celular y compu.
 
 ### v9.9
 - **Inicio**: "Toda la vuelta" y "Mandarle el recorrido a X por WhatsApp" van debajo de Reordenar / Editar vuelta (uno por fletero). En la próxima parada quedan solo Buscar en Maps, Mandar este destino por WhatsApp, Entregado/Retirado y Todavía no se pudo.
