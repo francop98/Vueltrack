@@ -1,4 +1,4 @@
-# Vueltrack v11.4
+# Vueltrack v12.0
 
 Armá la vuelta. Seguila parada por parada.
 
@@ -90,6 +90,23 @@ Todas las rutas son absolutas desde la raíz (`/styles.css`, `/js/...`, `/pages/
 - “Parejo” calcula todo junto hasta 3 fleteros y 48 paradas; con más, reparte por zonas parejas.
 
 ## Versiones
+
+### v12.0 — Todo el día desde Inicio
+- **Se saca "Preparar"**: todo pasa en Inicio. Arriba, el día con ‹ › para ir a mañana u otro día. Si hay destinos sin ordenar (o sin fletero), aparece **"Ordenar y salir"** (con varios fleteros, primero los reparte). La barra queda en Inicio, Clientes e Historial.
+- **Perfiles por fletero**: los chips de "Salen hoy" son pestañas (Todos · Daniel · Martín · + Sumar). En el perfil de un fletero se ve su vuelta, su próxima, su mapa y sus números; lo que se agrega va directo a él. Sus opciones, en ⋯.
+- **Viendo a Todos**: "Próxima de cada uno" con la próxima parada de cada fletero (sumar a uno ya no hace parecer que el otro terminó).
+- **Hora de cierre bien visible**: etiqueta "Cierra 12:00" en Inicio, en la próxima parada y en Clientes; naranja si se llega con menos de 30 min y roja si se llega tarde.
+- **No se pierden destinos** al agregar seguido o mientras se recalcula una ruta: cada cambio se guarda sobre la vuelta como está en ese momento.
+- **Cerrar el día**: lo pendiente pasa a mañana (o al día que elijas) con un toque, y el resumen del día queda listo para mandar por WhatsApp.
+- **Deshacer** después de borrar un destino (marcar hecho ya lo tenía).
+- **Aviso en Inicio** cuando un fletero marca "Todavía no se pudo".
+- **Aviso de destino repetido** al agregar un cliente o una dirección que ya está pendiente.
+- **Inicio vacío con atajos**: los que les toca ese día, repetir una vuelta anterior (ayer o la semana pasada) y, en el perfil de un fletero, pasarle destinos.
+- **"Va primero"**: en las opciones de un destino; queda primero en la vuelta de su fletero sí o sí.
+- **Ubicación en vivo**: el fletero de un equipo la comparte sola mientras tiene destinos ese día (con el aviso a la vista para cortarla); quien organiza la ve en el mapa de Inicio.
+- **Números del período en Historial**: por fletero (hechos, %, no se pudo, km), destinos por día y clientes donde más veces no se pudo.
+- **Demora aprendida**: la app estima cuánto se tarda en cada cliente y, con 3 visitas o más, la usa al ordenar.
+- **Equipo → "Cómo se calcula la vuelta"** suma la hora de salida habitual y el orden de las paradas.
 
 ### v11.4
 - **Mapa de Inicio**: los destinos hechos salen del mapa, los pendientes se numeran de nuevo (1, 2, 3…) en el orden en que se van a hacer y el recorrido arranca desde el último hecho.

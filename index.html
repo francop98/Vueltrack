@@ -40,7 +40,7 @@
   <script src="/js/splash.js"></script>
 
   <div class="app">
-    <main class="contenido" id="principal" data-version="11.4">
+    <main class="contenido" id="principal" data-version="12.0">
       <header class="barra-sup">
         <div class="barra-izq">
           <button type="button" class="btn-icono" id="btn-menu" aria-label="Abrir menú" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -52,10 +52,22 @@
       </header>
 
       <div class="titulo-bloque">
-        <span class="sobre-titulo" id="fecha"></span>
+        <div class="dia-nav" role="group" aria-label="Elegir día">
+          <button type="button" class="btn-icono sin-borde" id="dia-ant" aria-label="Día anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="sobre-titulo" id="fecha"></span>
+          <button type="button" class="btn-icono sin-borde" id="dia-sig" aria-label="Día siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button type="button" class="link oculto" id="dia-hoy">Volver a hoy</button>
+        </div>
         <h1 class="titulo" id="saludo">Hola</h1>
         <span class="texto-tenue" id="titulo">Tu vuelta de hoy</span>
       </div>
+
+      <div class="seccion oculto" id="avisos-no-pudo" aria-live="polite"></div>
+
+      <label class="interruptor tarjeta oculto compartiendo" for="compartir-check" id="compartir">
+        <span><strong>Compartiendo tu ubicación con el equipo</strong><br><span class="texto-tenue">Mientras tengas destinos hoy y la app abierta</span></span>
+        <input type="checkbox" id="compartir-check">
+      </label>
 
       <div class="seccion oculto" id="caja-fijos"></div>
 
@@ -63,12 +75,24 @@
         <span class="mas" aria-hidden="true">+</span>Agregar destino
       </button>
 
-      <section class="salen-hoy oculto" id="acciones-fleteros" aria-label="Fleteros que salen hoy">
+      <section class="salen-hoy oculto" id="acciones-fleteros" aria-label="Fleteros que salen">
         <div class="salen-hoy-cabecera">
-          <span class="etiqueta-campo">Salen hoy</span>
+          <span class="etiqueta-campo" id="salen-titulo">Salen hoy</span>
           <button type="button" class="link oculto" id="btn-pasar-varios">Pasar destinos</button>
         </div>
-        <div class="chips" id="chips-salen-hoy"></div>
+        <div class="chips" id="chips-salen-hoy" role="tablist" aria-label="Ver la vuelta de"></div>
+        <div class="perfil-fletero oculto" id="perfil-fletero"></div>
+      </section>
+
+      <section class="tarjeta aviso-ordenar oculto" id="aviso-ordenar">
+        <span class="titulo-bloque">
+          <strong id="ordenar-titulo">La vuelta todavía no está ordenada</strong>
+          <span class="texto-tenue" id="ordenar-texto"></span>
+        </span>
+        <button type="button" class="btn btn-primario btn-grande" id="btn-ordenar-salir">
+          Ordenar y salir
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
       </section>
 
       <details class="plegable-mapa oculto" id="plegable-mapa">
@@ -79,15 +103,13 @@
         </div>
       </details>
 
-      <div class="chips desplazable oculto" id="filtro" role="group" aria-label="Ver la vuelta de"></div>
-
       <div class="cargando" id="cargando" aria-label="Cargando"></div>
 
       <div class="vacio oculto" id="vacio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>
         <strong id="vacio-titulo">Todavía no hay vuelta para hoy</strong>
         <p id="vacio-texto"></p>
-        <a class="btn btn-primario oculto" id="vacio-boton" href="/pages/armar.html">Preparar la salida</a>
+        <div class="seccion vacio-atajos oculto" id="vacio-atajos"></div>
       </div>
 
       <section class="tarjeta-destacada oculto" id="proxima" aria-labelledby="proxima-nombre"></section>
@@ -100,10 +122,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
               Reordenar
             </button>
-            <a class="chip chip-editar oculto" id="link-editar" href="/pages/armar.html">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
-              Editar vuelta
-            </a>
           </span>
         </div>
         <div id="listas" class="seccion"></div>
@@ -117,6 +135,11 @@
         </details>
       </section>
 
+      <button type="button" class="btn btn-contorno oculto" id="btn-cerrar-dia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+        Cerrar el día
+      </button>
+
       <div class="grilla-stats oculto" id="stats">
         <div class="stat"><span class="stat-valor" id="st-paradas">—</span><span class="stat-nombre">paradas</span></div>
         <div class="stat"><span class="stat-valor" id="st-km">—</span><span class="stat-nombre">recorrido</span></div>
@@ -124,11 +147,6 @@
         <div class="stat"><span class="stat-valor" id="st-fin">—</span><span class="stat-nombre">terminás</span></div>
       </div>
 
-
-      <label class="interruptor tarjeta oculto" for="compartir-check" id="compartir">
-        <span><strong>Compartir mi ubicación con el equipo</strong><br><span class="texto-tenue">Solo mientras tengas la app abierta</span></span>
-        <input type="checkbox" id="compartir-check">
-      </label>
 
       <div class="aviso-instalar oculto" id="aviso-instalar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>

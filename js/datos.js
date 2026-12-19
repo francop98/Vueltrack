@@ -341,6 +341,27 @@ export async function cambiarParada(equipoId, fecha, paradaId, cambiar) {
   }
 }
 
+/* Aplica cambios puntuales (id → campos) sobre la vuelta como está AHORA en la base.
+   Así nunca se pisa un destino que otro agregó o editó mientras tanto. */
+export function parchearParadas(equipoId, fecha, parches) {
+  return cambiarParada(equipoId, fecha, null, (lista) => lista.map((p) => (parches.has(p.id) ? { ...p, ...parches.get(p.id) } : p)));
+}
+
+/* Diferencias entre dos listas de paradas (las mismas, antes y después): id → campos cambiados */
+export function diferencias(antes, despues) {
+  const viejas = new Map((antes || []).map((p) => [p.id, p]));
+  const parches = new Map();
+  (despues || []).forEach((p) => {
+    const viejo = viejas.get(p.id) || {};
+    const cambios = {};
+    new Set([...Object.keys(p), ...Object.keys(viejo)]).forEach((k) => {
+      if (JSON.stringify(p[k]) !== JSON.stringify(viejo[k])) cambios[k] = p[k] === undefined ? null : p[k];
+    });
+    if (Object.keys(cambios).length) parches.set(p.id, cambios);
+  });
+  return parches;
+}
+
 export async function obtenerVuelta(equipoId, fecha) {
   return vueltaDe(await getDoc(doc(db, 'equipos', equipoId, 'vueltas', fecha)));
 }

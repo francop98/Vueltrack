@@ -47,10 +47,10 @@ let primeraVez = true;
 const pendientes = () => ((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p));
 const fleterosActivos = () => fleteros.filter((f) => seleccionados.includes(f.uid));
 
-ctx = await iniciarPantalla({ pagina: 'armar', soloOrganizador: true, alCambiarEquipo: () => pintarTodo() });
+ctx = await iniciarPantalla({ pagina: 'inicio', soloOrganizador: true, alCambiarEquipo: () => pintarTodo() });
 fleteros = fleterosDelEquipo(ctx.equipo);
 seleccionados = fleteros.map((f) => f.uid);
-$('btn-atras').href = `/pages/armar.html?fecha=${fecha}`;
+$('btn-atras').href = fecha === fechaISO() ? '/' : `/?fecha=${fecha}`;
 mapa = crearMapa($('mapa'), { centro: ctx.equipo.base || undefined });
 
 escucharVuelta(ctx.equipo.id, fecha, (v) => {
@@ -383,12 +383,12 @@ async function pasaElCandado(paradas) {
   const lista = problemas.slice(0, 6).join('\n• ');
   const ir = await confirmar({
     titulo: problemas.length === 1 ? 'Hay 1 parada que no se puede mandar así' : `Hay ${problemas.length} paradas que no se pueden mandar así`,
-    texto: `• ${lista}${problemas.length > 6 ? `\n…y ${problemas.length - 6} más` : ''}\n\nResolvelo en Preparar: asignala a otro, cambiá el vehículo del día o pasala a otro día.`,
-    aceptar: 'Resolver en Preparar',
+    texto: `• ${lista}${problemas.length > 6 ? `\n…y ${problemas.length - 6} más` : ''}\n\nResolvelo en Inicio: tocá el destino y reasignalo, cambiá el vehículo de hoy del fletero o pasalo a otro día.`,
+    aceptar: 'Resolver en Inicio',
     cancelar: 'Mandar igual'
   });
   if (ir) {
-    location.href = `/pages/armar.html?fecha=${fecha}`;
+    location.href = fecha === fechaISO() ? '/' : `/?fecha=${fecha}`;
     return false;
   }
   return confirmar({
@@ -402,6 +402,6 @@ async function pasaElCandado(paradas) {
 function terminar() {
   aviso('Listo, cada fletero ya ve su vuelta');
   setTimeout(() => {
-    location.href = fecha === fechaISO() ? '/' : `/pages/armar.html?fecha=${fecha}`;
+    location.href = fecha === fechaISO() ? '/' : `/?fecha=${fecha}`;
   }, 600);
 }

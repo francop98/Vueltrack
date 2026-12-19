@@ -26,6 +26,8 @@ export function paradaDesdeCliente(c) {
     vehiculoMinimo: c.vehiculoMinimo || '',
     // Fletero habitual del cliente: si sale ese día y puede llevarlo, va con él
     fleteroHabitual: c.fleteroFijo || '',
+    // Lo que de verdad se tarda en este cliente (aprendido por la app), si ya se sabe
+    demora: Number.isFinite(c.demora) && c.demora > 0 ? c.demora : null,
     estado: 'pendiente',
     fleteroUid: null
   };

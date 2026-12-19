@@ -1,6 +1,7 @@
 /* =========================================================
    Vueltrack — seguimiento en vivo de los fleteros
-   Cada fletero elige compartir su ubicación con el equipo.
+   El fletero de un equipo comparte su ubicación mientras tiene
+   destinos ese día (viene activado; se puede cortar desde Inicio).
    Se publica con la app abierta, cada 2 minutos o al moverse
    más de 200 m, para cuidar la batería y el plan gratis.
    ========================================================= */
@@ -15,9 +16,9 @@ let ultima = null;
 
 export function estaCompartiendo() {
   try {
-    return localStorage.getItem(CLAVE) === 'si';
+    return localStorage.getItem(CLAVE) !== 'no';
   } catch (e) {
-    return false;
+    return true;
   }
 }
 

@@ -10,7 +10,7 @@
    ========================================================= */
 import { requisitosDe } from './cargas.js';
 import { optimizar, aplicarResultado, dividirPorZona } from './rutas.js';
-import { reemplazarVuelta, guardarVuelta } from './datos.js';
+import { reemplazarVuelta, guardarVuelta, parchearParadas, diferencias, obtenerVuelta } from './datos.js';
 import { paradaHecha, paradasDe } from './vuelta.js';
 import { fechaISO, segundosDeHora, horaAhora } from './ui.js';
 
@@ -40,7 +40,9 @@ function pendientesParaEnviar(pendientes, modo) {
     id: p.id,
     lat: p.lat,
     lng: p.lng,
-    urgente: !!p.urgente,
+    // "Va primero" se trata como urgente para el optimizador (y después se pone adelante sí o sí)
+    urgente: !!(p.urgente || p.primero),
+    demora: Number.isFinite(p.demora) && p.demora > 0 ? p.demora : null,
     desde: p.desde ? segundosDeHora(p.desde) : null,
     hasta: p.hasta ? segundosDeHora(p.hasta) : null,
     tipo: p.tipo === 'retiro' ? 'retiro' : 'entrega',
@@ -201,9 +203,30 @@ export async function guardarCalculo(equipo, fecha, calculo, vueltaActual = null
   });
 }
 
+/* Si hay destinos marcados "va primero" y no quedaron adelante, devuelve el orden corregido */
+export function ordenConPrimero(paradas, uid) {
+  const suyas = paradas.filter((p) => p.fleteroUid === uid && !paradaHecha(p)).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  const primeros = suyas.filter((p) => p.primero);
+  if (!primeros.length) return null;
+  const nuevo = [...primeros, ...suyas.filter((p) => !p.primero)].map((p) => p.id);
+  const actual = suyas.map((p) => p.id);
+  return nuevo.join() === actual.join() ? null : [...paradas.filter((p) => p.fleteroUid === uid && paradaHecha(p)).map((p) => p.id), ...nuevo];
+}
+
 export async function ordenarYGuardar(op) {
   const calculo = await calcularVuelta(op);
   await guardarCalculo(op.equipo, op.fecha, calculo, op.vuelta || null);
+  // "Va primero": a quien no le quedó adelante, se le recalcula con ese orden fijo
+  for (const uid of op.vehiculos || []) {
+    const fijo = ordenConPrimero(calculo.paradas, uid);
+    if (!fijo) continue;
+    try {
+      const actual = await obtenerVuelta(op.equipo.id, op.fecha);
+      await reordenarFletero({ equipo: op.equipo, fecha: op.fecha, vuelta: actual, uid, orden: 'manual', ordenManual: fijo });
+    } catch (e) {
+      /* queda el orden del optimizador */
+    }
+  }
   return calculo;
 }
 
@@ -235,10 +258,15 @@ export async function reordenarFletero({ equipo, fecha, vuelta, uid, orden, desd
     orden,
     desde
   });
-  const nuevas = new Map(calculo.paradas.map((p) => [p.id, p]));
-  const paradas = (vuelta.paradas || []).map((p) => nuevas.get(p.id) || p);
+  // "Va primero": si el optimizador no la dejó adelante, se recalcula con ese orden fijo
+  if (orden !== 'manual') {
+    const fijo = ordenConPrimero(calculo.paradas, uid);
+    if (fijo) return reordenarFletero({ equipo, fecha, vuelta, uid, orden: 'manual', ordenManual: fijo, desde });
+  }
+  // Solo se guardan los cambios del cálculo (orden, horarios…) sobre la vuelta como está
+  // AHORA en la base: si mientras se calculaba se agregó o editó otro destino, no se pierde
+  await parchearParadas(equipo.id, fecha, diferencias(vuelta.paradas, calculo.paradas));
   await guardarVuelta(equipo.id, fecha, {
-    paradas,
     rutas: { ...(vuelta.rutas || {}), [uid]: calculo.rutas[uid] || null },
     orden
   });

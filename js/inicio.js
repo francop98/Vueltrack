@@ -4,19 +4,21 @@
    y la lista de paradas (lo que antes era la pantalla Hoy).
    ========================================================= */
 import { iniciarPantalla } from './sesion.js';
-import { escucharVuelta, fleterosDelEquipo, escucharClientes } from './datos.js';
+import { escucharVuelta, fleterosDelEquipo, escucharClientes, escucharUbicaciones, obtenerVuelta, cambiarParada } from './datos.js';
 import { fijosPendientes, htmlBotonFijos, cargarFijos, ocultarFijos } from './fijos.js';
-import { gruposDeVuelta, resumen, paradasSinOrdenar, textoHorario, paradaHecha } from './vuelta.js';
+import { gruposDeVuelta, resumen, paradasSinOrdenar, textoHorario, paradaHecha, paradaDesdeCliente, copiaParaOtroDia } from './vuelta.js';
 import { conectarAviso, textoResultado, marcarHecho, marcarEstado, htmlBotonesHecho, htmlNoSePudo, elegirNoEntregado } from './estados.js';
 import { htmlBotonMaps, htmlBotonDestinoWhatsApp, htmlBotonRecorrido, conectarMaps } from './navegar.js';
-import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir } from './enVivo.js';
-import { reordenarFletero, mensajeError, nombreOrden, ORDENES } from './ordenar.js';
+import { compartirSiCorresponde, puedeCompartir, estaCompartiendo, cambiarCompartir, ubicacionesRecientes, haceCuanto } from './enVivo.js';
+import { reordenarFletero, mensajeError, nombreOrden, ORDENES, ordenarYGuardar, horaDeSalida } from './ordenar.js';
 import { elegirOrden } from './salida.js';
-import { abrirAgregarDestino } from './agregarDestino.js';
+import { abrirAgregarDestino, sumarDestinos } from './agregarDestino.js';
+import { abrirCerrarDia } from './cerrarDia.js';
+import { aprenderDemoras } from './demoras.js';
 import { borrarDestino, preguntarBorrar, abrirAccionesDestino } from './accionesParada.js';
 import { etiquetaTipo } from './tipoParada.js';
 import { puedeLlevar, motivoNoLleva } from './cargas.js';
-import { crearMapa, pintarVuelta } from './mapa.js';
+import { crearMapa, pintarVuelta, pintarFleteros } from './mapa.js';
 import { decodificarPolilinea } from './rutas.js';
 import { abrirSumarFletero, abrirPasarVarios, abrirOpcionesFletero } from './sumarFletero.js';
 import { activosDelDia } from './asignar.js';
@@ -30,6 +32,12 @@ import {
   esc,
   fechaISO,
   fechaLarga,
+  sumarDias,
+  diaSemana,
+  segundosDeHora,
+  botonCargando,
+  abrirHoja,
+  confirmar,
   formatoKm,
   formatoDuracion,
   horaDeSegundos,
@@ -44,7 +52,13 @@ import {
 } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const fecha = fechaISO();
+const ICONO_RELOJ =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const ICONO_MAS_OPCIONES =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+// Día que se está viendo (con ‹ › se pasa a otro: mañana, ayer…)
+const HOY = fechaISO();
+let fecha = new URLSearchParams(location.search).get('fecha') || HOY;
 // Quién puede marcar: quien organiza o el fletero de esa parada
 const puedoMarcar = (p) => ctx.organizador || p.fleteroUid === ctx.user.uid;
 // Fila deslizada que muestra sus acciones
@@ -52,13 +66,16 @@ let abierta = null;
 let ctx;
 let vuelta = null;
 let filtro = null;
+// Clientes del equipo y fijos del día (los usan los atajos y el botón de fijos)
+let clientesEquipo = [];
+let fijosHoy = [];
 // Mapa desplegable de Inicio
 let gruposMapa = [];
 let mapaInicio = null;
 let leaflet = null;
 conectarMaps();
 
-$('fecha').textContent = fechaLarga(fecha);
+pintarDia();
 
 ctx = await iniciarPantalla({
   pagina: 'inicio',
@@ -69,36 +86,68 @@ ctx = await iniciarPantalla({
 });
 
 filtro = ctx.organizador ? 'todos' : ctx.user.uid;
-compartirSiCorresponde(ctx);
 
-/* ---------- Compartir ubicación (el mapa con los fleteros en vivo está en Armar) ---------- */
+/* ---------- Compartir ubicación ----------
+   El fletero de un equipo la comparte sola mientras tiene destinos hoy (y la app abierta),
+   con este aviso a la vista para poder cortarla. Quien organiza la ve en el mapa de Inicio. */
 function pintarCompartir() {
   const caja = $('compartir');
-  const ver = puedeCompartir(ctx);
+  const tengoHoy = fecha === HOY && ((vuelta && vuelta.paradas) || []).some((p) => p.fleteroUid === ctx.user.uid && !paradaHecha(p));
+  const ver = puedeCompartir(ctx) && tengoHoy;
   caja.classList.toggle('oculto', !ver);
-  if (ver) $('compartir-check').checked = estaCompartiendo();
+  if (!ver) return;
+  $('compartir-check').checked = estaCompartiendo();
+  // Arranca sola (si no la cortó); se publica cada 2 min o al moverse 200 m
+  compartirSiCorresponde(ctx);
+  $('compartir').querySelector('strong').textContent = estaCompartiendo() ? 'Compartiendo tu ubicación con el equipo' : 'No estás compartiendo tu ubicación';
 }
 $('compartir-check').addEventListener('change', async (e) => {
   await cambiarCompartir(ctx, e.target.checked);
+  pintarCompartir();
   aviso(e.target.checked ? 'El equipo ve dónde estás mientras tengas la app abierta' : 'Dejaste de compartir tu ubicación');
 });
-pintarCompartir();
 
-escucharVuelta(ctx.equipo.id, fecha, (v) => {
-  vuelta = conCambiosLocales(v);
-  pintar();
-  pintarFijos();
-});
+/* ---------- El día que se ve ---------- */
+let cortarVuelta = null;
+function suscribir() {
+  if (cortarVuelta) cortarVuelta();
+  cortarVuelta = escucharVuelta(ctx.equipo.id, fecha, (v) => {
+    vuelta = conCambiosLocales(v);
+    pintar();
+    pintarFijos();
+    // La app aprende cuánto se tarda en cada cliente (lo hace quien organiza)
+    if (ctx.organizador && fecha === HOY) aprenderDemoras({ equipo: ctx.equipo, fecha, vuelta, clientes: clientesEquipo });
+  });
+}
+suscribir();
+
+function pintarDia() {
+  const etiqueta = fecha === HOY ? 'Hoy' : fecha === sumarDias(HOY, 1) ? 'Mañana' : fecha === sumarDias(HOY, -1) ? 'Ayer' : '';
+  $('fecha').textContent = etiqueta ? `${etiqueta} · ${fechaLarga(fecha)}` : fechaLarga(fecha);
+  $('dia-hoy').classList.toggle('oculto', fecha === HOY);
+}
+
+function irADia(nueva) {
+  fecha = nueva;
+  vuelta = null;
+  filtro = ctx.organizador ? 'todos' : ctx.user.uid;
+  if (mapaInicio) $('plegable-mapa').open = false;
+  history.replaceState(null, '', fecha === HOY ? '/' : `/?fecha=${fecha}`);
+  pintarDia();
+  $('cargando').classList.remove('oculto');
+  suscribir();
+}
+$('dia-ant').addEventListener('click', () => irADia(sumarDias(fecha, -1)));
+$('dia-sig').addEventListener('click', () => irADia(sumarDias(fecha, 1)));
+$('dia-hoy').addEventListener('click', () => irADia(HOY));
 
 /* ---------- Destinos fijos del día (quien organiza): un toque ---------- */
-let clientesEquipo = [];
-let fijosHoy = [];
 function pintarFijos() {
   fijosHoy = ctx.organizador && ctx.equipo.modo === 'equipo' ? fijosPendientes({ equipo: ctx.equipo, clientes: clientesEquipo, vuelta, fecha }) : [];
   $('caja-fijos').innerHTML = htmlBotonFijos(ctx.equipo, fijosHoy);
   $('caja-fijos').classList.toggle('oculto', !fijosHoy.length);
 }
-if (ctx.organizador && ctx.equipo.modo === 'equipo') {
+if (ctx.organizador) {
   escucharClientes(ctx.equipo.id, (lista) => {
     clientesEquipo = lista;
     pintarFijos();
@@ -120,29 +169,34 @@ function mostrar(id, si) {
 function pintar() {
   $('cargando').classList.add('oculto');
   pintarCabecera();
+  pintarCompartir();
   const fleteros = fleterosDelEquipo(ctx.equipo);
   const todos = gruposDeVuelta(vuelta, fleteros);
-  pintarFiltro(todos);
+  const gestiono = puedoGestionar();
+  // El perfil elegido tiene que seguir saliendo ese día
+  if (ctx.organizador && filtro !== 'todos' && !salenDelDia().some((f) => f.uid === filtro) && !todos.some((g) => g.uid === filtro)) filtro = 'todos';
 
   const grupos = filtro === 'todos' ? todos : todos.filter((g) => g.uid === filtro);
   const propia = filtro === ctx.user.uid || (!ctx.organizador && ctx.fletero);
-  $('titulo').textContent = propia || todos.length <= 1 ? 'Tu vuelta de hoy' : 'La vuelta de hoy';
+  const cual = fecha === HOY ? 'de hoy' : `del ${fechaLarga(fecha).toLowerCase()}`;
+  const fPerfil = filtro !== 'todos' ? fleteroDe(filtro) : null;
+  $('titulo').textContent = fPerfil && !propia ? `La vuelta de ${fPerfil.nombre} ${cual}` : propia || todos.length <= 1 ? `Tu vuelta ${cual}` : `La vuelta ${cual}`;
+
+  // Arriba: agregar, quiénes salen (pestañas por fletero), avisos y "Ordenar y salir"
+  mostrar('btn-agregar-destino', gestiono);
+  mostrar('acciones-fleteros', gestiono && ctx.equipo.modo === 'equipo');
+  pintarSalenHoy(todos);
+  pintarAvisosNoPudo();
+  pintarOrdenar();
 
   if (!grupos.length) {
-    pintarVacio();
+    pintarVacio(fPerfil);
     return;
   }
 
   mostrar('vacio', false);
   mostrar('stats', true);
   mostrar('bloque-lista', true);
-  mostrar('link-editar', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
-  $('link-editar').href = `/pages/armar.html?fecha=${fecha}`;
-  // Sumar destinos a la vuelta ya armada: quien organiza o el fletero independiente
-  mostrar('btn-agregar-destino', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
-  // Se suma otro fletero en el día: sumarlo y pasarle destinos de los demás
-  mostrar('acciones-fleteros', !ctx.fleteroDeEquipo && (ctx.organizador || ctx.equipo.modo === 'solo'));
-  pintarSalenHoy(todos);
   mostrar('plegable-mapa', grupos.some((g) => g.paradas.some((p) => Number.isFinite(p.lat))));
   gruposMapa = grupos;
   if ($('plegable-mapa').open) pintarMapaInicio(false);
@@ -156,52 +210,244 @@ function pintar() {
   pintarProxima(grupos);
   pintarListas(grupos);
   pintarHechas(grupos);
+  // Cerrar el día: quien organiza, cuando queda algo pendiente
+  mostrar('btn-cerrar-dia', gestiono && todos.some((g) => g.paradas.some((p) => !p.hecha)));
   guardarFoto();
 }
 
-function pintarFiltro(grupos) {
-  const caja = $('filtro');
-  if (!ctx.organizador || grupos.length < 2) {
+$('btn-cerrar-dia').addEventListener('click', () => abrirCerrarDia({ ctx, fecha, vuelta }));
+
+/* ---------- Aviso cuando un fletero marca "Todavía no se pudo" ----------
+   Arriba de todo, en naranja, para reasignarlo o pasarlo de día en el momento.
+   Se puede descartar (queda descartado en este celular). */
+function vistosNoPudo() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(`vueltrack_nopudo_${fecha}`) || '[]'));
+  } catch (e) {
+    return new Set();
+  }
+}
+function pintarAvisosNoPudo() {
+  const caja = $('avisos-no-pudo');
+  if (!ctx.organizador) {
     caja.classList.add('oculto');
-    if (ctx.organizador) filtro = 'todos';
     return;
   }
-  caja.classList.remove('oculto');
-  const opciones = [{ uid: 'todos', nombre: 'Todos' }, ...grupos.map((g) => ({ uid: g.uid, nombre: g.nombre, color: g.color }))];
-  caja.innerHTML = opciones
-    .map(
-      (o) =>
-        `<button type="button" class="chip ${filtro === o.uid ? 'activo' : ''}" data-uid="${esc(o.uid)}" aria-pressed="${filtro === o.uid}">${
-          o.color ? `<i class="punto" style="background:${esc(o.color)}"></i>` : ''
-        }${esc(o.uid === ctx.user.uid ? `${o.nombre} (vos)` : o.nombre)}</button>`
-    )
-    .join('');
-  caja.querySelectorAll('[data-uid]').forEach((b) =>
-    b.addEventListener('click', () => {
-      filtro = b.dataset.uid;
-      pintar();
-    })
+  const vistos = vistosNoPudo();
+  const lista = ((vuelta && vuelta.paradas) || []).filter(
+    (p) =>
+      !vistos.has(p.id) &&
+      p.marcadoPor &&
+      p.marcadoPor !== ctx.user.uid &&
+      (['noEstaba', 'rechazado'].includes(p.estado) || (p.estado === 'pendiente' && p.motivo))
   );
+  caja.classList.toggle('oculto', !lista.length);
+  caja.innerHTML = lista
+    .map((p) => {
+      const f = fleteroDe(p.fleteroUid);
+      const sigue = p.estado === 'pendiente';
+      return `
+      <div class="aviso-no-pudo">
+        <button type="button" class="enlace-plano titulo-bloque" data-ver-nopudo="${esc(p.id)}">
+          <strong>⚠ ${esc(f ? f.nombre : 'Un fletero')} no pudo ${p.tipo === 'retiro' ? 'retirar' : 'entregar'} en ${esc(p.nombre)}</strong>
+          <span class="texto-tenue">${esc([p.motivo, sigue ? 'lo intenta más tarde' : 'quedó sin hacer'].filter(Boolean).join(' · '))}. Tocá para reasignarlo o pasarlo de día.</span>
+        </button>
+        <button type="button" class="btn-icono sin-borde" data-cerrar-nopudo="${esc(p.id)}" aria-label="Ocultar aviso">${ICONOS.cruz}</button>
+      </div>`;
+    })
+    .join('');
+}
+$('avisos-no-pudo').addEventListener('click', (e) => {
+  const ver = e.target.closest('[data-ver-nopudo]');
+  const cerrar = e.target.closest('[data-cerrar-nopudo]');
+  const id = (ver && ver.dataset.verNopudo) || (cerrar && cerrar.dataset.cerrarNopudo);
+  if (!id) return;
+  const vistos = vistosNoPudo();
+  vistos.add(id);
+  try {
+    localStorage.setItem(`vueltrack_nopudo_${fecha}`, JSON.stringify([...vistos]));
+  } catch (err) {
+    /* sin almacenamiento */
+  }
+  pintarAvisosNoPudo();
+  if (ver) abrirDestino(id);
+});
+
+/* Fleteros que salen ese día (los "solo por un día" cuentan solo ese día) */
+function salenDelDia() {
+  return activosDelDia(vuelta, fleterosDelEquipo(ctx.equipo).filter((f) => !f.temporal || f.temporal === fecha));
 }
 
-function pintarVacio() {
-  ['stats', 'proxima', 'bloque-lista', 'bloque-hechas', 'acciones-fleteros'].forEach((id) => mostrar(id, false));
+function pintarVacio(fPerfil) {
+  ['stats', 'proxima', 'bloque-lista', 'bloque-hechas', 'btn-cerrar-dia'].forEach((id) => mostrar(id, false));
+  mostrar('plegable-mapa', false);
   mostrar('vacio', true);
-  const sinOrdenar = paradasSinOrdenar(vuelta).length;
-  if (ctx.organizador) {
-    $('vacio-titulo').textContent = sinOrdenar ? `Tenés ${sinOrdenar} paradas sin ordenar` : 'Todavía no armaste la vuelta de hoy';
-    $('vacio-texto').textContent = sinOrdenar
-      ? 'Entrá a Preparar y tocá “¡Vamos!”.'
-      : 'Cargá direcciones o sumá clientes habituales y Vueltrack la ordena.';
-    $('vacio-boton').textContent = sinOrdenar ? 'Seguir preparando' : 'Preparar la salida';
-    mostrar('vacio-boton', true);
+  const sinFletero = paradasSinOrdenar(vuelta).length;
+  if (fPerfil) {
+    $('vacio-titulo').textContent = `${fPerfil.nombre} todavía no tiene destinos ${fecha === HOY ? 'hoy' : 'ese día'}`;
+    $('vacio-texto').textContent = 'Agregale destinos con “Agregar destino” o pasale de los demás.';
+  } else if (puedoGestionar()) {
+    $('vacio-titulo').textContent = sinFletero
+      ? `Hay ${sinFletero} ${sinFletero === 1 ? 'destino' : 'destinos'} sin fletero`
+      : fecha === HOY
+        ? 'Arranquemos la vuelta de hoy'
+        : `Todavía no hay vuelta para el ${fechaLarga(fecha).toLowerCase()}`;
+    $('vacio-texto').textContent = sinFletero ? 'Tocá “Ordenar y salir” y se reparten.' : 'Agregá destinos o usá un atajo.';
   } else {
-    $('vacio-titulo').textContent = 'Todavía no tenés paradas para hoy';
+    $('vacio-titulo').textContent = 'Todavía no tenés paradas para este día';
     $('vacio-texto').textContent = 'Cuando el organizador reparta la vuelta, te aparece acá.';
-    mostrar('vacio-boton', false);
   }
+  pintarAtajos(fPerfil);
   guardarFoto();
 }
+
+/* Inicio vacío con atajos: los que les toca ese día, repetir una vuelta y pasarle destinos */
+function pintarAtajos(fPerfil) {
+  const caja = $('vacio-atajos');
+  if (!puedoGestionar()) {
+    caja.classList.add('oculto');
+    return;
+  }
+  const dia = diaSemana(fecha);
+  const enVuelta = new Set(((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p)).map((p) => p.clienteId).filter(Boolean));
+  const tocan = clientesEquipo.filter((c) => (c.dias || []).includes(dia) && !enVuelta.has(c.id) && !(c.fleteroFijo && fijoYaOfrecido(c)));
+  const botones = [];
+  if (fPerfil && salenDelDia().length > 1)
+    botones.push(`<button type="button" class="opcion-lista" data-atajo="pasar"><span><strong>Pasarle destinos</strong><span>Tildás los de los demás que se lleva ${esc(fPerfil.nombre)}</span></span></button>`);
+  if (!fPerfil && tocan.length)
+    botones.push(
+      `<button type="button" class="opcion-lista" data-atajo="tocan"><span><strong>${tocan.length === 1 ? `Sumar a ${esc(tocan[0].nombre)}` : `Sumar los ${tocan.length} que les toca`}</strong><span>Clientes que tienen marcado este día de la semana</span></span></button>`
+    );
+  if (!fPerfil)
+    botones.push(
+      `<button type="button" class="opcion-lista" data-atajo="repetir"><span><strong>Repetir una vuelta anterior</strong><span>Copia los destinos de otro día (por ejemplo, el mismo día de la semana pasada)</span></span></button>`
+    );
+  caja.innerHTML = botones.join('');
+  caja.classList.toggle('oculto', !botones.length);
+}
+// Los fijos con fletero habitual ya se ofrecen en el botón de fijos
+function fijoYaOfrecido(c) {
+  return fijosHoy.some((x) => x.id === c.id);
+}
+
+$('vacio-atajos').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-atajo]');
+  if (!b) return;
+  if (b.dataset.atajo === 'pasar') abrirPasarVarios({ ctx, fecha, vuelta, hacia: filtro });
+  else if (b.dataset.atajo === 'repetir') repetirVuelta();
+  else if (b.dataset.atajo === 'tocan') {
+    const dia = diaSemana(fecha);
+    const enVuelta = new Set(((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p)).map((p) => p.clienteId).filter(Boolean));
+    const tocan = clientesEquipo.filter((c) => (c.dias || []).includes(dia) && !enVuelta.has(c.id) && !(c.fleteroFijo && fijoYaOfrecido(c)));
+    b.disabled = true;
+    await sumarDestinos({ ctx, fecha, vuelta, nuevas: tocan.map((c) => ({ ...paradaDesdeCliente(c), tipo: c.tipoFijo === 'entrega' ? 'entrega' : 'retiro' })) });
+  }
+});
+
+/* Repetir una vuelta anterior (copia los destinos de otro día, pendientes) */
+function repetirVuelta() {
+  const sugerida = sumarDias(fecha, -7);
+  const hoja = abrirHoja({
+    titulo: 'Repetir una vuelta anterior',
+    html: `
+      <p class="texto-tenue">Copia los destinos de otro día a este, todos pendientes y cada uno con su fletero.</p>
+      <div class="campo">
+        <label for="rp-fecha">Día a copiar</label>
+        <input type="date" id="rp-fecha" class="input" value="${sugerida}" max="${sumarDias(fecha, -1)}">
+      </div>
+      <div class="chips">
+        <button type="button" class="chip" data-dias="-1">Ayer</button>
+        <button type="button" class="chip" data-dias="-7">Mismo día, semana pasada</button>
+      </div>
+      <span class="texto-tenue" id="rp-info"></span>
+      <button type="button" class="btn btn-primario" id="rp-copiar" disabled>Copiar destinos</button>`
+  });
+  const el = hoja.el;
+  let origen = null;
+  const revisar = async () => {
+    const dia = el.querySelector('#rp-fecha').value;
+    origen = dia ? await obtenerVuelta(ctx.equipo.id, dia).catch(() => null) : null;
+    const n = origen && origen.paradas ? origen.paradas.length : 0;
+    el.querySelector('#rp-info').textContent = n ? `${fechaLarga(dia)}: ${n} ${n === 1 ? 'destino' : 'destinos'}` : 'Ese día no tiene destinos cargados.';
+    el.querySelector('#rp-copiar').disabled = !n;
+  };
+  el.querySelector('#rp-fecha').addEventListener('change', revisar);
+  el.querySelectorAll('[data-dias]').forEach((b) =>
+    b.addEventListener('click', () => {
+      el.querySelector('#rp-fecha').value = sumarDias(fecha, Number(b.dataset.dias));
+      revisar();
+    })
+  );
+  revisar();
+  el.querySelector('#rp-copiar').addEventListener('click', async () => {
+    if (!origen) return;
+    const yaEstan = new Set(((vuelta && vuelta.paradas) || []).map((p) => p.clienteId).filter(Boolean));
+    const lista = origen.paradas.filter((p) => !p.clienteId || !yaEstan.has(p.clienteId));
+    const nuevosIds = new Map();
+    const copias = lista.map((p) => {
+      const c = copiaParaOtroDia(p);
+      delete c.reprogramadaDe;
+      nuevosIds.set(p.id, c.id);
+      return c;
+    });
+    copias.forEach((c) => {
+      c.entregaId = c.entregaId && nuevosIds.has(c.entregaId) ? nuevosIds.get(c.entregaId) : null;
+    });
+    hoja.cerrar();
+    await sumarDestinos({ ctx, fecha, vuelta, nuevas: copias });
+  });
+}
+
+/* "Ordenar y salir": con destinos sin ordenar (o sin fletero), un botón grande */
+function pintarOrdenar() {
+  const pend = ((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p));
+  const sinFletero = pend.filter((p) => !p.fleteroUid).length;
+  const ver = puedoGestionar() && pend.length > 0 && (!(vuelta && vuelta.ordenada) || sinFletero > 0);
+  mostrar('aviso-ordenar', ver);
+  if (!ver) return;
+  const varios = salenDelDia().length > 1;
+  $('ordenar-titulo').textContent = sinFletero ? `${sinFletero} ${sinFletero === 1 ? 'destino' : 'destinos'} sin fletero` : 'La vuelta todavía no está ordenada';
+  $('ordenar-texto').textContent = varios
+    ? `Sigue a repartir entre los ${salenDelDia().length} que salen y ordenar la vuelta de cada uno.`
+    : 'Se ordena el recorrido y se calculan las horas de llegada.';
+}
+
+$('btn-ordenar-salir').addEventListener('click', async () => {
+  if (!ctx.equipo.base) {
+    aviso('Primero elegí desde dónde salen, en Equipo → Punto de salida');
+    return;
+  }
+  const salen = salenDelDia();
+  if (salen.length > 1) {
+    location.href = `/pages/repartir.html?fecha=${fecha}`;
+    return;
+  }
+  const uid = salen.length ? salen[0].uid : ctx.user.uid;
+  const boton = $('btn-ordenar-salir');
+  const original = boton.innerHTML;
+  botonCargando(boton, true);
+  try {
+    const lista = ((vuelta && vuelta.paradas) || []).map((p) => (paradaHecha(p) ? p : { ...p, fleteroUid: uid }));
+    const { sinAsignar, llegaTarde, aproximado } = await ordenarYGuardar({
+      equipo: ctx.equipo,
+      fecha,
+      paradas: lista,
+      vehiculos: [uid],
+      modo: 'grupos',
+      salida: horaDeSalida(vuelta, ctx.equipo, fecha),
+      orden: (ctx.equipo.ajustes || {}).orden || 'optimo',
+      vuelta
+    });
+    if (sinAsignar) aviso(`${sinAsignar} destinos no entran en el horario o en la capacidad del vehículo. Revisá horarios y bultos.`);
+    else if (llegaTarde) aviso(`Con este orden, ${llegaTarde} destinos llegan después de su horario de cierre.`);
+    else if (aproximado === 'estimado') aviso('Los servicios de mapas no respondieron: el orden y los horarios son aproximados.');
+    else aviso('¡Listo! Vuelta ordenada');
+  } catch (e) {
+    aviso(mensajeError(e));
+  } finally {
+    botonCargando(boton, false, original);
+  }
+});
 
 function uidParaProxima(grupos) {
   if (filtro !== 'todos') return filtro;
@@ -210,12 +456,34 @@ function uidParaProxima(grupos) {
   return grupos.length === 1 ? grupos[0].uid : null;
 }
 
+/* Viendo a todos con varios fleteros: la próxima parada de cada uno (nadie "termina" por sumar a otro) */
+function htmlProximasDeTodos(grupos) {
+  return `
+    <span class="acento">Próxima de cada uno</span>
+    <div class="lista proximas-todos">${grupos
+      .map((g) => {
+        const p = g.paradas.find((x) => x.actual);
+        const quedan = g.paradas.filter((x) => !x.hecha).length;
+        return `
+        <button type="button" class="fila" data-ver-fletero="${esc(g.uid)}">
+          <span class="fila-cuerpo">
+            <span class="fila-titulo-texto"><i class="punto" style="background:${esc(g.color)}"></i> ${esc(g.nombre)} · ${quedan} ${quedan === 1 ? 'queda' : 'quedan'}</span>
+            <span class="fila-detalle">${p ? `${p.llegada != null ? `${horaDeSegundos(p.llegada)} · ` : ''}${esc(p.nombre)}` : 'Hizo todos sus destinos'}</span>
+          </span>
+          ${p ? etiquetaCierre(p) : `<span class="etiqueta etiqueta-verde">listo</span>`}
+        </button>`;
+      })
+      .join('')}</div>`;
+}
+
 function pintarProxima(grupos) {
   const caja = $('proxima');
   const uid = uidParaProxima(grupos);
   const grupo = grupos.find((g) => g.uid === uid);
   if (!grupo) {
-    caja.classList.add('oculto');
+    const varios = grupos.length > 1 && grupos.some((g) => g.paradas.some((x) => !x.hecha));
+    caja.classList.toggle('oculto', !varios);
+    if (varios) caja.innerHTML = htmlProximasDeTodos(grupos);
     return;
   }
   caja.classList.remove('oculto');
@@ -234,7 +502,8 @@ function pintarProxima(grupos) {
       <div class="titulo-bloque">
         <span class="acento">Próxima parada · ${p.numero} de ${grupo.paradas.length}${grupos.length > 1 && filtro === 'todos' ? ` · ${esc(grupo.nombre)}` : ''}</span>
         <strong id="proxima-nombre" class="subtitulo">${esc(p.nombre)}</strong>
-        <span class="tenue">${p.tipo === 'retiro' ? 'Retiro' : 'Entrega'} · ${esc(p.direccion)}${textoHorario(p) ? ` · ${esc(textoHorario(p))}` : ''}</span>
+        <span class="tenue">${p.tipo === 'retiro' ? 'Retiro' : 'Entrega'} · ${esc(p.direccion)}</span>
+        ${etiquetaCierre(p)}
       </div>
       <div class="titulo-bloque">
         <strong class="subtitulo">${horaDeSegundos(p.llegada)}</strong>
@@ -263,11 +532,28 @@ function problemaDe(p) {
   return `${f.nombre}: ${motivoNoLleva(p, f, vuelta)}. Tocalo y elegí Reasignar.`;
 }
 
+/* Hora de cierre bien visible: normal, naranja (llega con menos de 30 min) o roja (llega tarde) */
+function etiquetaCierre(p) {
+  if (!p.hasta) return p.desde ? `<span class="etiqueta etiqueta-cierre">Desde ${esc(p.desde)}</span>` : '';
+  let clase = '';
+  let texto = `Cierra ${p.hasta}`;
+  if (p.llegada != null && !p.hecha && !paradaHecha(p)) {
+    const margen = segundosDeHora(p.hasta) - p.llegada;
+    if (margen < 0) {
+      clase = 'cierre-tarde';
+      texto = `Cierra ${p.hasta} · llega tarde`;
+    } else if (margen < 30 * 60) clase = 'cierre-justo';
+  }
+  return `<span class="etiqueta etiqueta-cierre ${clase}">${ICONO_RELOJ}${esc(texto)}</span>`;
+}
+
 function filaParada(p) {
-  const horario = textoHorario(p);
+  const horario = p.hasta ? (p.desde ? `desde ${p.desde}` : '') : textoHorario(p);
   const resumen = [p.llegada != null ? horaDeSegundos(p.llegada) : '', p.direccion, horario].filter(Boolean).join(' · ');
   const etiquetas = [
     etiquetaTipo(p),
+    p.hasta ? etiquetaCierre(p) : '',
+    p.primero ? '<span class="etiqueta etiqueta-acento">va primero</span>' : '',
     p.guia ? `<span class="etiqueta etiqueta-guia">Guía ${esc(p.guia)}</span>` : '',
     p.urgente ? '<span class="etiqueta etiqueta-acento">urgente</span>' : ''
   ].join('');
@@ -387,11 +673,25 @@ async function borrarRapido(id, preguntar = true) {
     aplicarLocal(id, { borrar: true });
     pintar();
   });
-  const ok = await borrarDestino({ ctx, fecha, parada: p, sinPreguntar: true });
+  const ok = await borrarDestino({ ctx, fecha, parada: p, sinPreguntar: true, sinAviso: true });
   if (!ok) {
     cambiosLocales.delete(id);
     pintar();
+    return;
   }
+  // "Deshacer": vuelve a la vuelta tal cual estaba (en su lugar)
+  aviso(`${p.nombre} se borró de la vuelta`, {
+    accion: 'Deshacer',
+    alTocar: async () => {
+      cambiosLocales.delete(id);
+      try {
+        await cambiarParada(ctx.equipo.id, fecha, null, (lista) => (lista.some((x) => x.id === p.id) ? lista : [...lista, p]));
+        aviso(`${p.nombre} volvió a la vuelta`);
+      } catch (e) {
+        aviso('No se pudo deshacer. Revisá la conexión.');
+      }
+    }
+  });
 }
 
 function abrirDestino(id) {
@@ -521,35 +821,68 @@ function uidDeLaLista(grupos) {
 }
 
 $('btn-agregar-destino').addEventListener('click', () => {
-  abrirAgregarDestino({ ctx, fecha, vuelta });
+  // En el perfil de un fletero, lo que se agrega va directo a él
+  abrirAgregarDestino({ ctx, fecha, vuelta, fleteroUid: filtro !== 'todos' ? filtro : null });
 });
 
-/* Fleteros que salen hoy (los "solo por un día" cuentan solo hoy) */
-function salenHoy() {
-  return activosDelDia(vuelta, fleterosDelEquipo(ctx.equipo).filter((f) => !f.temporal || f.temporal === fecha));
-}
-
-/* Tarjeta "Salen hoy": quiénes salen, cuántos destinos les quedan y + Sumar */
+/* "Salen hoy": pestañas por fletero (Todos · Daniel · Martín · + Sumar).
+   Tocando un fletero se entra a su perfil: su vuelta, su próxima, su mapa y sus números;
+   lo que se agrega ahí va directo a él. Sus opciones, en el botón ⋯ */
 function pintarSalenHoy(todos) {
-  const salen = salenHoy();
+  const salen = salenDelDia();
   const quedan = new Map(todos.map((g) => [g.uid, g.paradas.filter((p) => !p.hecha).length]));
+  $('salen-titulo').textContent = fecha === HOY ? 'Salen hoy' : 'Salen ese día';
+  const pestaña = (uid, contenido, etiqueta) =>
+    `<button type="button" class="chip chip-fletero-hoy ${filtro === uid ? 'activo' : ''}" role="tab" aria-selected="${filtro === uid}" data-perfil="${esc(uid)}" aria-label="${esc(etiqueta)}">${contenido}</button>`;
   $('chips-salen-hoy').innerHTML =
+    (salen.length > 1 ? pestaña('todos', 'Todos', 'Ver la vuelta de todos') : '') +
     salen
-      .map(
-        (f) =>
-          `<button type="button" class="chip chip-fletero-hoy" data-fletero-hoy="${esc(f.uid)}" aria-label="Opciones de ${esc(f.nombre)}"><i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}<span class="chip-cuenta">${quedan.get(f.uid) || 0}</span></button>`
+      .map((f) =>
+        pestaña(
+          f.uid,
+          `<i class="punto" style="background:${esc(f.color)}"></i>${esc(f.nombre)}<span class="chip-cuenta">${quedan.get(f.uid) || 0}</span>`,
+          `Ver la vuelta de ${f.nombre}`
+        )
       )
-      .join('') + '<button type="button" class="chip punteado chip-sumar" id="btn-sumar-fletero"><span aria-hidden="true">+</span> Sumar fletero</button>';
+      .join('') +
+    '<button type="button" class="chip punteado chip-sumar" id="btn-sumar-fletero"><span aria-hidden="true">+</span> Sumar fletero</button>';
   mostrar('btn-pasar-varios', salen.length > 1);
+  pintarPerfil();
 }
 
-$('chips-salen-hoy').addEventListener('click', (e) => {
+/* Barra del perfil elegido: quién es, de dónde y a qué hora sale, y ⋯ con sus opciones */
+function pintarPerfil() {
+  const caja = $('perfil-fletero');
+  const f = filtro !== 'todos' ? fleteroDe(filtro) : null;
+  caja.classList.toggle('oculto', !f || !ctx.organizador);
+  if (!f) return;
+  const m = (ctx.equipo.miembros && ctx.equipo.miembros[f.uid]) || {};
+  const hora = vuelta && vuelta.salidaDe && vuelta.salidaDe[f.uid];
+  const desde = (m.base && m.base.direccion) || (ctx.equipo.base ? ctx.equipo.base.direccion : '');
+  caja.style.setProperty('--color-fletero', f.color);
+  caja.innerHTML = `
+    <span class="perfil-punto" aria-hidden="true"></span>
+    <span class="titulo-bloque">
+      <strong>${esc(f.nombre)}</strong>
+      <span class="texto-tenue">${esc([hora ? `Sale ${hora}` : '', desde ? `desde ${desde}` : ''].filter(Boolean).join(' '))}</span>
+    </span>
+    <button type="button" class="btn-icono" id="btn-perfil-opciones" aria-label="Opciones de ${esc(f.nombre)}">${ICONO_MAS_OPCIONES}</button>`;
+}
+
+$('acciones-fleteros').addEventListener('click', (e) => {
   if (e.target.closest('#btn-sumar-fletero')) {
     sumarFleteroHoy();
     return;
   }
-  const b = e.target.closest('[data-fletero-hoy]');
-  if (b) abrirOpcionesFletero({ ctx, fecha, vuelta, uid: b.dataset.fleteroHoy });
+  if (e.target.closest('#btn-perfil-opciones')) {
+    abrirOpcionesFletero({ ctx, fecha, vuelta, uid: filtro });
+    return;
+  }
+  const b = e.target.closest('[data-perfil]');
+  if (!b) return;
+  // Tocar el perfil que ya está abierto vuelve a "Todos"
+  filtro = b.dataset.perfil === filtro && salenDelDia().length > 1 ? 'todos' : b.dataset.perfil;
+  pintar();
 });
 
 function sumarFleteroHoy() {
@@ -561,6 +894,8 @@ function sumarFleteroHoy() {
       // Un fletero nuevo tarda un instante en aparecer en el equipo
       for (let i = 0; i < 20 && !(ctx.equipo.miembros || {})[uid]; i++) await new Promise((r) => setTimeout(r, 150));
       const f = fleterosDelEquipo(ctx.equipo).find((x) => x.uid === uid);
+      filtro = uid;
+      pintar();
       abrirPasarVarios({ ctx, fecha, vuelta, hacia: uid, nombreNuevo: f ? f.nombre : 'el nuevo fletero' });
     }
   });
@@ -716,7 +1051,6 @@ function pintarListas(grupos) {
     if (grupo && $('lista-arrastre')) return;
     if (grupo) {
       $('btn-reordenar').classList.add('oculto');
-      $('link-editar').classList.add('oculto');
       $('btn-agregar-destino').classList.add('oculto');
       $('acciones-fleteros').classList.add('oculto');
       $('lista-titulo').textContent = 'Ordenar a mano';
@@ -791,6 +1125,13 @@ function pintarHechas(grupos) {
 }
 
 $('proxima').addEventListener('click', (e) => {
+  const ver = e.target.closest('[data-ver-fletero]');
+  if (ver) {
+    filtro = ver.dataset.verFletero;
+    pintar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   const no = e.target.closest('[data-accion="no"]');
   if (no && no.dataset.parada) {
     const p = ((vuelta && vuelta.paradas) || []).find((x) => x.id === no.dataset.parada);
@@ -912,7 +1253,35 @@ async function pintarMapaInicio(ajustar = true) {
     gruposMapa.length > 1
       ? gruposMapa.map((g) => `<span><i class="punto" style="background:${esc(g.color)}"></i>${esc(g.nombre)} · ${g.paradas.filter((p) => !p.hecha).length}</span>`).join('')
       : '';
+  pintarEnVivo();
   setTimeout(() => mapaInicio && mapaInicio.invalidateSize(), 60);
+}
+
+/* ---------- Dónde está cada fletero (los que usan la app y comparten) ---------- */
+let ubicaciones = [];
+function pintarEnVivo() {
+  if (!mapaInicio || typeof L === 'undefined') return;
+  const enPerfil = filtro !== 'todos' ? filtro : null;
+  const visibles =
+    fecha === HOY
+      ? ubicaciones
+          .filter((u) => !enPerfil || u.uid === enPerfil)
+          .map((u) => {
+            const f = fleteroDe(u.uid);
+            return { ...u, color: f ? f.color : '#475569', nombre: f ? f.nombre : u.nombre, detalle: haceCuanto(u.ts) };
+          })
+      : [];
+  pintarFleteros(mapaInicio, visibles);
+  const vivo = visibles.map((u) => `<span><i class="punto punto-vivo" style="background:${esc(u.color)}"></i>${esc(u.nombre)} · ${esc(u.detalle)}</span>`).join('');
+  const caja = $('leyenda-inicio');
+  caja.querySelectorAll('.en-vivo').forEach((x) => x.remove());
+  if (vivo) caja.insertAdjacentHTML('beforeend', `<span class="en-vivo">${vivo}</span>`);
+}
+if (ctx.organizador && ctx.equipo.modo === 'equipo') {
+  escucharUbicaciones(ctx.equipo.id, (lista) => {
+    ubicaciones = ubicacionesRecientes(lista).filter((u) => u.uid !== ctx.user.uid);
+    pintarEnVivo();
+  });
 }
 
 $('plegable-mapa').addEventListener('toggle', () => {

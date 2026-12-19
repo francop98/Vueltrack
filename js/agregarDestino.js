@@ -6,7 +6,7 @@
       que menos desvío agrega y se recalculan los horarios de ese fletero.
    ========================================================= */
 import { crearBuscador, htmlBuscador } from './buscador.js';
-import { escucharClientes, guardarVuelta, fleterosDelEquipo, obtenerVuelta } from './datos.js';
+import { escucharClientes, guardarVuelta, fleterosDelEquipo, obtenerVuelta, cambiarParada } from './datos.js';
 import { paradaNueva, paradaDesdeCliente, paradaHecha } from './vuelta.js';
 import { activosDelDia, sugerirFletero, asignarPendientes } from './asignar.js';
 import { selectorBultos, puedeLlevar, motivoNoLleva, htmlMinimo, conectarMinimo } from './cargas.js';
@@ -59,45 +59,79 @@ export function ordenConInsercion(equipo, vuelta, parada, uid) {
  * Devuelve { ordenada, posiciones: {id: número}, error }.
  */
 export async function insertarEnRutas({ equipo, fecha, vuelta, nuevas }) {
-  const todas = [...((vuelta && vuelta.paradas) || []), ...nuevas];
+  // Se suman sobre la vuelta como está AHORA en la base (no sobre la copia de la pantalla):
+  // si se agregan dos destinos seguidos, o se está recalculando una ruta, no se pisa ninguno
+  const sumar = (lista) => [...lista, ...nuevas.filter((n) => !lista.some((p) => p.id === n.id))];
   if (!(vuelta && vuelta.ordenada)) {
     try {
-      await guardarVuelta(equipo.id, fecha, { paradas: todas });
+      await cambiarParada(equipo.id, fecha, null, sumar);
       return { ordenada: false, posiciones: {} };
     } catch (e) {
+      if (e && e.message === 'sin-vuelta') {
+        // Primer destino del día: se crea la vuelta
+        try {
+          await guardarVuelta(equipo.id, fecha, { paradas: sumar((vuelta && vuelta.paradas) || []) });
+          return { ordenada: false, posiciones: {} };
+        } catch (e2) {
+          /* sigue abajo */
+        }
+      }
       return { ordenada: false, posiciones: {}, error: 'No se pudo agregar. Revisá la conexión.' };
     }
   }
-  // Orden nuevo de cada fletero, metiendo los destinos de a uno
-  let estado = { ...vuelta, paradas: todas };
+  // Orden nuevo de cada fletero, metiendo los destinos de a uno (calculado sobre lo último guardado)
   const ordenes = new Map();
-  nuevas.forEach((n) => {
-    const ids = ordenConInsercion(equipo, estado, n, n.fleteroUid);
-    ordenes.set(n.fleteroUid, ids);
-    const pos = new Map(ids.map((id, i) => [id, i + 1]));
-    estado = { ...estado, paradas: estado.paradas.map((p) => (pos.has(p.id) && p.fleteroUid === n.fleteroUid ? { ...p, orden: pos.get(p.id) } : p)) };
-  });
+  let estadoFinal = null;
+  const insertar = (lista) => {
+    let estado = { ...vuelta, paradas: sumar(lista) };
+    ordenes.clear();
+    nuevas.forEach((n) => {
+      const ids = ordenConInsercion(equipo, estado, n, n.fleteroUid);
+      ordenes.set(n.fleteroUid, ids);
+      const pos = new Map(ids.map((id, i) => [id, i + 1]));
+      estado = { ...estado, paradas: estado.paradas.map((p) => (pos.has(p.id) && p.fleteroUid === n.fleteroUid ? { ...p, orden: pos.get(p.id) } : p)) };
+    });
+    estadoFinal = estado;
+    return estado.paradas;
+  };
+  try {
+    // El orden queda guardado ya; los horarios se recalculan después
+    await cambiarParada(equipo.id, fecha, null, insertar);
+    await guardarVuelta(equipo.id, fecha, { ordenada: true });
+  } catch (e) {
+    return { ordenada: true, posiciones: {}, error: 'No se pudo agregar. Revisá la conexión.' };
+  }
   const posiciones = {};
   nuevas.forEach((n) => {
     posiciones[n.id] = (ordenes.get(n.fleteroUid) || []).indexOf(n.id) + 1;
   });
-  try {
-    // El orden queda guardado ya; los horarios se recalculan después
-    await guardarVuelta(equipo.id, fecha, { paradas: estado.paradas, ordenada: true });
-  } catch (e) {
-    return { ordenada: true, posiciones, error: 'No se pudo agregar. Revisá la conexión.' };
-  }
   aviso('Recalculando horarios…');
   let error = '';
   for (const [uid, ordenManual] of ordenes) {
     try {
-      const actual = (await obtenerVuelta(equipo.id, fecha).catch(() => null)) || estado;
+      const actual = (await obtenerVuelta(equipo.id, fecha).catch(() => null)) || estadoFinal;
       await reordenarFletero({ equipo, fecha, vuelta: actual, uid, orden: 'manual', ordenManual });
     } catch (e) {
       error = `Quedó en su lugar de la ruta, pero no se pudieron recalcular los horarios. ${mensajeError(e)}`;
     }
   }
   return { ordenada: true, posiciones, error };
+}
+
+/* ¿Ya hay un destino pendiente igual? (mismo cliente, o a menos de 40 m) */
+export function repetidoEnVuelta(vuelta, nuevo) {
+  const pendientes = ((vuelta && vuelta.paradas) || []).filter((p) => !paradaHecha(p));
+  return (
+    pendientes.find((p) => nuevo.clienteId && p.clienteId === nuevo.clienteId) ||
+    pendientes.find(
+      (p) =>
+        Number.isFinite(p.lat) &&
+        Number.isFinite(nuevo.lat) &&
+        Math.abs(p.lat - nuevo.lat) < 0.00036 &&
+        Math.abs(p.lng - nuevo.lng) < 0.00045
+    ) ||
+    null
+  );
 }
 
 /* Suma varios destinos de una: les asigna fletero (habitual, zona, vehículo
@@ -119,15 +153,16 @@ export async function sumarDestinos({ ctx, fecha, vuelta, nuevas }) {
   else aviso(`${conFletero.length === 1 ? 'Se sumó 1 destino' : `Se sumaron ${conFletero.length} destinos`}${r.ordenada ? ', cada uno en la ruta de su fletero' : ''}`);
 }
 
-export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
+export function abrirAgregarDestino({ ctx, fecha, vuelta, fleteroUid = null }) {
   const equipo = ctx.equipo;
   const fleteros = fleterosDelEquipo(equipo).filter((f) => !f.temporal || f.temporal === fecha);
   const activos = activosDelDia(vuelta, fleteros);
   const varios = activos.length > 1;
   let clientes = [];
   let elegido = null; // parada armada a partir de lo buscado
-  let uidElegido = null;
-  let fleteroAMano = false;
+  // Desde el perfil de un fletero: va directo a él
+  let uidElegido = fleteroUid && activos.some((f) => f.uid === fleteroUid) ? fleteroUid : null;
+  let fleteroAMano = !!uidElegido;
   let bultosElegidos = () => ({ bultos: 1, bultosDetalle: [], cargas: [] });
   let minimoElegido = () => (elegido && elegido.vehiculoMinimo) || '';
   let cortar = null;
@@ -339,6 +374,15 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
       return;
     }
     if (sumandoVarios) return;
+    const yaEstan = elegidos.filter((c) => repetidoEnVuelta(vuelta, paradaDesdeCliente(c)));
+    if (yaEstan.length) {
+      const ok = await confirmar({
+        titulo: yaEstan.length === 1 ? `${yaEstan[0].nombre} ya está en la vuelta` : `${yaEstan.length} ya están en la vuelta`,
+        texto: `${yaEstan.map((c) => c.nombre).join(', ')}. ¿Los agregás igual?`,
+        aceptar: 'Agregar igual'
+      });
+      if (!ok) return;
+    }
     sumandoVarios = true;
     const nuevas = elegidos.map((c) => ({ ...paradaDesdeCliente(c), tipo: tipoElegido() }));
     hoja.cerrar();
@@ -366,6 +410,17 @@ export function abrirAgregarDestino({ ctx, fecha, vuelta }) {
     if (desde && hasta && desde >= hasta) {
       aviso('El horario “desde” tiene que ser antes que el de cierre');
       return;
+    }
+    // Destino repetido: el mismo cliente (o la misma dirección) ya pendiente en la vuelta
+    const repetido = repetidoEnVuelta(vuelta, elegido);
+    if (repetido) {
+      const deQuien = (fleterosDelEquipo(equipo).find((x) => x.uid === repetido.fleteroUid) || {}).nombre;
+      const ok = await confirmar({
+        titulo: `${repetido.nombre} ya está en la vuelta`,
+        texto: `Está pendiente${deQuien ? ` en la vuelta de ${deQuien}` : ''} como ${repetido.tipo === 'entrega' ? 'entrega' : 'retiro'}. ¿Lo agregás igual?`,
+        aceptar: 'Agregar igual'
+      });
+      if (!ok) return;
     }
     const uid = uidElegido || (activos[0] && activos[0].uid) || ctx.user.uid;
     const f = activos.find((x) => x.uid === uid);

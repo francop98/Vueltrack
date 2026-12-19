@@ -324,6 +324,8 @@ function pintar() {
       ${motivos ? `<span class="texto-tenue">Motivos más comunes: ${esc(motivos)}</span>` : ''}`
     : '';
 
+  pintarNumeros();
+
   $('sin-datos').classList.toggle('oculto', datos.dias.length > 0);
   $('dias').classList.toggle('oculto', !datos.dias.length);
   // El día más reciente arriba; si es uno solo, ya abierto
@@ -332,6 +334,71 @@ function pintar() {
   ['btn-excel', 'btn-pdf', 'btn-whatsapp'].forEach((id) => {
     $(id).disabled = !datos.detalle.length;
   });
+}
+
+/* ---------- Números del período: por fletero, por día y clientes que fallan ---------- */
+function pintarNumeros() {
+  const caja = $('numeros');
+  const det = datos.detalle;
+  if (datos.dias.length < 2 && det.length < 2) {
+    caja.classList.add('oculto');
+    return;
+  }
+  caja.classList.remove('oculto');
+  // Por fletero
+  const porFletero = new Map();
+  det.forEach(({ uid, fletero: nombre, p }) => {
+    const f = porFletero.get(uid) || { nombre, total: 0, hechas: 0, no: 0 };
+    f.total++;
+    if (p.estado === 'entregado') f.hechas++;
+    else if (paradaHecha(p)) f.no++;
+    porFletero.set(uid, f);
+  });
+  const kmDe = (uid) => vueltas.reduce((s, v) => s + ((v.rutas && v.rutas[uid] && v.rutas[uid].distancia) || 0), 0);
+  const filasFleteros = [...porFletero.entries()]
+    .sort((a, b) => b[1].hechas - a[1].hechas)
+    .map(
+      ([uid, f]) => `
+      <tr><td>${esc(f.nombre)}</td><td>${f.hechas}/${f.total}</td><td>${f.total ? Math.round((f.hechas / f.total) * 100) : 0}%</td><td>${f.no}</td><td>${formatoKm(kmDe(uid))}</td></tr>`
+    )
+    .join('');
+  // Por día (barras)
+  const maximo = Math.max(1, ...datos.dias.map((d) => d.paradas));
+  const barras = datos.dias
+    .map((d) => {
+      const dia = new Date(`${d.fecha}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' });
+      return `<div class="barra-dia" title="${esc(fechaLarga(d.fecha))}: ${d.hechas} de ${d.paradas}">
+        <span class="barra-total" style="height:${Math.round((d.paradas / maximo) * 100)}%"><span class="barra-hechas" style="height:${d.paradas ? Math.round((d.hechas / d.paradas) * 100) : 0}%"></span></span>
+        <span class="barra-num">${d.paradas}</span>
+        <span class="barra-etiqueta">${esc(dia)}</span>
+      </div>`;
+    })
+    .join('');
+  // Clientes que más fallan
+  const fallan = {};
+  det.forEach(({ p }) => {
+    if (paradaHecha(p) && p.estado !== 'entregado' && p.estado !== 'reprogramado') fallan[p.nombre] = (fallan[p.nombre] || 0) + 1;
+  });
+  const topFallan = Object.entries(fallan)
+    .filter(([, n]) => n > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  caja.innerHTML = `
+    <h2 class="subtitulo">Números del período</h2>
+    ${
+      porFletero.size > 1 || fletero === 'todos'
+        ? `<div class="tabla-desplazable"><table class="tabla-numeros">
+      <thead><tr><th>Fletero</th><th>Hechos</th><th>%</th><th>No se pudo</th><th>Km</th></tr></thead>
+      <tbody>${filasFleteros}</tbody></table></div>`
+        : ''
+    }
+    ${datos.dias.length > 1 ? `<span class="etiqueta-campo">Destinos por día <span class="texto-tenue">(verde: hechos)</span></span><div class="barras-dias">${barras}</div>` : ''}
+    ${
+      topFallan.length
+        ? `<span class="etiqueta-campo">Clientes donde más veces no se pudo</span>
+      <ul class="lista-simple">${topFallan.map(([n, c]) => `<li>${esc(n)} · ${c} veces</li>`).join('')}</ul>`
+        : ''
+    }`;
 }
 
 /* ---------- Exportar ---------- */

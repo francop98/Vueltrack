@@ -17,8 +17,13 @@
     },
     {
       "source": "/armar.html",
-      "destination": "/pages/armar.html",
+      "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/pages/armar.html",
+      "destination": "/",
+      "permanent": false
     },
     {
       "source": "/repartir.html",

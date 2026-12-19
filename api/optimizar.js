@@ -64,7 +64,9 @@ function armarPares(paradas) {
 }
 
 function pasoDe(p, i, demora, salida, conUrgentes) {
-  const paso = { id: i + 1, location: [p.lng, p.lat], service: Math.round(Math.max(0, demora) * 60) };
+  // Cada parada puede traer su propia demora (la que la app aprendió de ese cliente)
+  const minutos = Number.isFinite(p.demora) && p.demora > 0 ? p.demora : demora;
+  const paso = { id: i + 1, location: [p.lng, p.lat], service: Math.round(Math.max(0, minutos) * 60) };
   let { desde, hasta } = ventana(p);
   if (conUrgentes && p.urgente) hasta = Math.min(hasta, salida + VENTANA_URGENTE);
   if (desde > 0 || hasta < FIN_DEL_DIA) paso.time_windows = [[Math.min(desde, Math.max(0, hasta)), Math.max(0, hasta)]];
@@ -436,7 +438,7 @@ async function rutaConOrden({ inicio, fin, volver, demora, salida, ordenadas, ve
     // Si llega antes de que abra, espera
     if (Number.isFinite(p.desde) && t < p.desde) t = p.desde;
     const llegada = Math.round(t);
-    t += Math.max(0, demora) * 60;
+    t += Math.max(0, Number.isFinite(p.demora) && p.demora > 0 ? p.demora : demora) * 60;
     return { id: p.id, llegada };
   });
   tomarPausa();

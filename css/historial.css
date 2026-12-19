@@ -317,3 +317,87 @@
     text-align: center;
   }
 }
+
+/* Números del período */
+.tabla-desplazable {
+  overflow-x: auto;
+}
+
+.tabla-numeros {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabla-numeros th,
+.tabla-numeros td {
+  padding: 8px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--linea);
+  white-space: nowrap;
+}
+
+.tabla-numeros th:first-child,
+.tabla-numeros td:first-child {
+  text-align: left;
+}
+
+.tabla-numeros th {
+  color: var(--tenue);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.barras-dias {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 140px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.barra-dia {
+  flex: 1 0 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+
+.barra-total {
+  width: 100%;
+  max-width: 34px;
+  background: var(--superficie-3);
+  border-radius: 6px 6px 2px 2px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  min-height: 4px;
+}
+
+.barra-hechas {
+  width: 100%;
+  background: var(--ok);
+}
+
+.barra-num {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.barra-etiqueta {
+  font-size: 11px;
+  color: var(--tenue);
+  white-space: nowrap;
+}
+
+.lista-simple {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

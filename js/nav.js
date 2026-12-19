@@ -17,12 +17,11 @@
   var CLAVE = 'vueltrack_roles';
 
   function itemsPara(roles) {
-    // Organizador: Inicio (la vuelta de hoy), Preparar, Clientes, Historial
+    // Organizador: Inicio (todo el día, también para preparar otro día), Clientes, Historial
     // Fletero (sin organizar): Inicio, Manejo, Historial
     if (roles.organizador) {
       return [
         ['inicio', '/', 'Inicio'],
-        ['armar', '/pages/armar.html', 'Preparar'],
         ['clientes', '/pages/clientes.html', 'Clientes'],
         ['historial', '/pages/historial.html', 'Historial']
       ];

@@ -2923,3 +2923,190 @@ button.etiqueta-tipo {
   height: 20px;
   flex-shrink: 0;
 }
+
+/* =========================================================
+   v12 — Inicio para todo el día
+   ========================================================= */
+
+/* Día: ‹ Hoy · jueves 18 de diciembre › */
+.dia-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-left: -8px;
+}
+
+.dia-nav .btn-icono {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+}
+
+.dia-nav .link {
+  font-size: 13px;
+  font-weight: 700;
+  margin-left: 6px;
+}
+
+/* Compartiendo ubicación (fletero) */
+.compartiendo strong::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  margin-right: 8px;
+  vertical-align: middle;
+  animation: latido 1.6s ease-in-out infinite;
+}
+
+@keyframes latido {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Aviso "no se pudo" (naranja, arriba de todo) */
+.aviso-no-pudo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--acento-suave);
+  border: 1px solid var(--acento);
+  border-radius: var(--radio);
+  padding: 10px 6px 10px 14px;
+}
+
+.aviso-no-pudo .titulo-bloque {
+  flex: 1;
+  text-align: left;
+  gap: 2px;
+  color: var(--tinta);
+}
+
+.aviso-no-pudo strong {
+  color: var(--acento-suave-texto);
+  font-size: 14px;
+}
+
+/* Perfil del fletero elegido en "Salen hoy" */
+.perfil-fletero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--linea);
+  padding-top: 10px;
+}
+
+.perfil-fletero .titulo-bloque {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.perfil-fletero .texto-tenue {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perfil-punto {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-fletero, var(--acento));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-fletero, var(--acento)) 25%, transparent);
+  flex-shrink: 0;
+}
+
+.chip-fletero-hoy.activo {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+  color: var(--acento-suave-texto);
+}
+
+/* "Ordenar y salir" */
+.aviso-ordenar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--acento);
+}
+
+.aviso-ordenar .btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Próxima de cada uno (viendo a todos) */
+.proximas-todos .fila {
+  text-align: left;
+}
+
+.proximas-todos .fila-titulo-texto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Hora de cierre bien visible */
+.etiqueta-cierre {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--superficie-3);
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.etiqueta-cierre svg {
+  width: 13px;
+  height: 13px;
+}
+
+.etiqueta-cierre.cierre-justo {
+  background: var(--acento-suave);
+  color: var(--acento-suave-texto);
+}
+
+.etiqueta-cierre.cierre-tarde {
+  background: color-mix(in srgb, var(--error) 22%, transparent);
+  color: var(--error);
+}
+
+.tarjeta-destacada .etiqueta-cierre {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* Inicio vacío con atajos */
+.vacio-atajos {
+  width: 100%;
+  text-align: left;
+}
+
+/* "Va primero" activo en las opciones del destino */
+.accion-destino.activo {
+  border-color: var(--acento);
+  color: var(--acento-suave-texto);
+}
+
+/* Fletero en vivo en la leyenda del mapa */
+.en-vivo {
+  display: contents;
+}
+
+.punto-vivo {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, transparent);
+  animation: latido 1.6s ease-in-out infinite;
+}
+
+.aviso-no-pudo .enlace-plano {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}

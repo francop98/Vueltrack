@@ -13,25 +13,29 @@ function pasos(ctx) {
   const n = () => `${lista.length + 1}. `;
   if (ctx.organizador) {
     lista.push({
-      icono: ICONOS.armar,
-      titulo: `${n()}Prepará la salida`,
+      icono: ICONOS.inicio,
+      titulo: `${n()}Todo el día, desde Inicio`,
       texto:
-        'Una vez por día, en Preparar: elegí Retiro o Entrega, cargá direcciones o tus clientes (los fijos se cargan con un toque), elegí quiénes salen y tocá “¡Vamos!”. También sirve para dejar listo otro día.'
+        '“Agregar destino”: elegís Retiro o Entrega y buscás el cliente por nombre o una dirección; con “Elegir de mis clientes” tildás uno o varios. Si el día arranca vacío, tenés atajos: los fijos, los que les toca ese día o repetir una vuelta anterior. Con ‹ › arriba pasás a mañana u otro día para dejarlo listo.'
     });
+    lista.push({
+      icono: ICONOS.navegar,
+      titulo: `${n()}Ordenar y salir`,
+      texto:
+        'Cuando hay destinos sin ordenar aparece “Ordenar y salir”: arma el recorrido y las horas de llegada (con varios fleteros, primero los reparte). Después, lo que agregues entra solo en la ruta de su fletero.'
+    });
+    if (enEquipo)
+      lista.push({
+        icono: ICONOS.equipo,
+        titulo: `${n()}Un perfil por fletero`,
+        texto:
+          'En “Salen hoy” tocás un fletero y ves su vuelta: su próxima parada, su lista, su mapa y sus números; lo que agregás ahí va directo a él. Con ⋯ le pasás destinos, cambiás su hora y punto de salida, su vehículo y carga de hoy, o lo sacás. Con “+ Sumar fletero” se suma otro en el momento.'
+      });
     lista.push({
       icono: ICONOS.equipo,
       titulo: `${n()}Ajustes de la vuelta`,
       texto:
-        'En Equipo, “Cómo se calcula la vuelta”: si volvés al punto de salida, la demora por parada y la pausa del almuerzo. Valen para todos los días y se usan al ordenar o recalcular.'
-    });
-    lista.push({
-      icono: ICONOS.inicio,
-      titulo: `${n()}El resto del día, desde Inicio`,
-      texto: `“Agregar destino”: elegís Retiro o Entrega y buscás el cliente por nombre o una dirección; con “Elegir de mis clientes” tildás uno o varios. Cada destino entra en la ruta de su fletero.${
-        enEquipo
-          ? ' En “Salen hoy” sumás un fletero y, tocándolo, le pasás destinos, cambiás su hora y punto de salida, su vehículo y carga de hoy, o lo sacás. Lo que el fletero asignado no puede llevar se marca en rojo.'
-          : ''
-      }`
+        'En Equipo, “Cómo se calcula la vuelta”: hora de salida habitual, orden de las paradas, si volvés al punto de salida, la demora por parada y la pausa del almuerzo. La app además aprende cuánto se tarda en cada cliente.'
     });
   }
   lista.push(
@@ -45,7 +49,7 @@ function pasos(ctx) {
       icono: ICONOS.check,
       titulo: `${n()}Marcá cada destino`,
       texto:
-        'Tocá Entregado o Retirado. Si no se pudo, contá qué pasó y elegí: más tarde hoy, otro fletero, otro día o dejarlo así. Podés sacar una foto o pedir la firma como comprobante.'
+        'Tocá Entregado o Retirado (si fue sin querer, “Deshacer”). Si no se pudo, contá qué pasó y elegí: más tarde hoy, otro fletero, otro día o dejarlo así; a quien organiza le aparece el aviso. Al final del día, “Cerrar el día” pasa lo pendiente a mañana y arma el resumen para WhatsApp.'
     }
   );
   if (ctx.fletero) {

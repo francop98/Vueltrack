@@ -6,6 +6,7 @@
    - Reasignar a otro fletero, Pasar a otro día y Borrar (quien organiza)
    ========================================================= */
 import { cambiarParada, guardarVuelta, obtenerVuelta, fleterosDelEquipo } from './datos.js';
+import { parchearParadas, diferencias } from './datos.js';
 import { paradaHecha } from './vuelta.js';
 import { activosDelDia } from './asignar.js';
 import { puedeLlevar, motivoNoLleva, textoBultos, textoMinimo } from './cargas.js';
@@ -50,6 +51,7 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
         ${p.telefono ? `<a class="accion-destino" href="${linkTel(p.telefono)}">${ICONOS.telefono}<span>Llamar</span></a>` : ''}
         ${reasignar ? `<button type="button" class="accion-destino" data-a="reasignar">${ICONOS.equipo}<span>Reasignar</span></button>` : ''}
         ${puedeGestionar ? `<button type="button" class="accion-destino" data-a="otro-dia">${ICONOS.historial}<span>Otro día</span></button>` : ''}
+        ${puedeGestionar && p.fleteroUid ? `<button type="button" class="accion-destino ${p.primero ? 'activo' : ''}" data-a="primero">${ICONO_PRIMERO}<span>${p.primero ? 'Ya no va primero' : 'Va primero'}</span></button>` : ''}
         ${puedeGestionar ? `<button type="button" class="accion-destino peligro" data-a="borrar">${ICONOS.basura}<span>Borrar</span></button>` : ''}
       </div>
       <a class="link centrado-texto" href="/pages/parada.html?id=${encodeURIComponent(p.id)}">Ver todo el detalle (foto, firma, editar)</a>`
@@ -63,6 +65,7 @@ export function abrirAccionesDestino({ ctx, fecha, vuelta, parada: p, puedeMarca
     else if (accion === 'no') elegirNoEntregado(ctx, fecha, vuelta, p);
     else if (accion === 'editar') editarDestino({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'reasignar') reasignarDestino({ ctx, fecha, vuelta, parada: p });
+    else if (accion === 'primero') fijarPrimero({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'otro-dia') reprogramarDestino({ ctx, fecha, vuelta, parada: p });
     else if (accion === 'borrar') alBorrar(p.id);
   });
@@ -90,6 +93,30 @@ export function editarDestino({ ctx, fecha, vuelta, parada: p }) {
   });
 }
 
+/* ---------- "Va primero": sí o sí el primero de la vuelta de su fletero ---------- */
+const ICONO_PRIMERO =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
+
+export async function fijarPrimero({ ctx, fecha, vuelta, parada: p }) {
+  const poner = !p.primero;
+  try {
+    // Uno solo por fletero: al fijar este, se suelta el que estaba
+    await cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
+      lista.map((x) => (x.id === p.id ? { ...x, primero: poner } : x.fleteroUid === p.fleteroUid && x.primero && poner ? { ...x, primero: false } : x))
+    );
+    if (!poner || !(vuelta && vuelta.ordenada)) {
+      aviso(poner ? `${p.nombre} va primero` : `${p.nombre} ya no está fijo adelante`);
+      return;
+    }
+    aviso(`${p.nombre} va primero. Recalculando la vuelta…`);
+    const actual = await obtenerVuelta(ctx.equipo.id, fecha);
+    await reordenarFletero({ equipo: ctx.equipo, fecha, vuelta: actual, uid: p.fleteroUid, orden: (ctx.equipo.ajustes || {}).orden || 'optimo' });
+    aviso(`Listo: ${p.nombre} es el primero`);
+  } catch (e) {
+    aviso(`No se pudo. ${mensajeError(e)}`);
+  }
+}
+
 /* ---------- Borrar ---------- */
 
 export async function preguntarBorrar(p) {
@@ -101,14 +128,14 @@ export async function preguntarBorrar(p) {
   });
 }
 
-export async function borrarDestino({ ctx, fecha, parada: p, sinPreguntar = false }) {
+export async function borrarDestino({ ctx, fecha, parada: p, sinPreguntar = false, sinAviso = false }) {
   if (!sinPreguntar && !(await preguntarBorrar(p))) return false;
   try {
     await cambiarParada(ctx.equipo.id, fecha, p.id, (lista) =>
       lista.filter((x) => x.id !== p.id).map((x) => (x.entregaId === p.id ? { ...x, entregaId: null } : x))
     );
     anotarQuitados(ctx.equipo.id, fecha, [p]);
-    aviso(`${p.nombre} se borró de la vuelta`);
+    if (!sinAviso) aviso(`${p.nombre} se borró de la vuelta`);
     return true;
   } catch (err) {
     aviso('No se pudo borrar. Revisá la conexión.');
@@ -215,7 +242,7 @@ async function moverAFletero({ ctx, fecha, vuelta, parada: p, uid, fijo, nombre 
   });
   const vueltaNueva = { ...vuelta, paradas };
   try {
-    await guardarVuelta(equipo.id, fecha, { paradas });
+    await parchearParadas(equipo.id, fecha, diferencias(vuelta.paradas, paradas));
     if (!vuelta.ordenada) {
       aviso(`${p.nombre} ahora va con ${nombre}`);
       return;

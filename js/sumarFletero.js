@@ -9,7 +9,7 @@
       por zona. Si la vuelta estaba ordenada, se recalcula la ruta
       del que recibe y la de los que le pasaron destinos.
    ========================================================= */
-import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo, actualizarMiembro } from './datos.js';
+import { guardarVuelta, obtenerVuelta, fleterosDelEquipo, agregarFleteroSinApp, actualizarEquipo, actualizarMiembro, parchearParadas, diferencias } from './datos.js';
 import { crearBuscador, htmlBuscador } from './buscador.js';
 import { paradaHecha } from './vuelta.js';
 import { activosDelDia, redistribuirPorZona, asignarPendientes } from './asignar.js';
@@ -340,7 +340,8 @@ async function pasarDestinos({ equipo, fecha, vuelta, ids, uid, fijos }) {
   });
   const nombre = (fleterosDelEquipo(equipo).find((f) => f.uid === uid) || {}).nombre || 'el fletero';
   const activos = [...new Set([...((vuelta.activos && vuelta.activos.length ? vuelta.activos : activosDelDia(vuelta, delDia(equipo, fecha)).map((f) => f.uid))), uid])];
-  await guardarVuelta(equipo.id, fecha, { paradas, activos });
+  await parchearParadas(equipo.id, fecha, diferencias(vuelta.paradas, paradas));
+  await guardarVuelta(equipo.id, fecha, { activos });
   if (!vuelta.ordenada) {
     aviso(`${mover.size === 1 ? '1 destino pasó' : `${mover.size} destinos pasaron`} a ${nombre}`);
     return;
@@ -435,7 +436,8 @@ async function sacarDelDia({ equipo, fecha, vuelta, uid, otros, nombre }) {
   });
   const { paradas } = otros.length ? asignarPendientes(base, otros, vuelta) : { paradas: base };
   const reciben = new Set(paradas.filter((p, i) => base[i].fleteroUid === null && p.fleteroUid).map((p) => p.fleteroUid));
-  await guardarVuelta(equipo.id, fecha, { paradas, activos: otros.map((x) => x.uid) });
+  await parchearParadas(equipo.id, fecha, diferencias((vuelta && vuelta.paradas) || [], paradas));
+  await guardarVuelta(equipo.id, fecha, { activos: otros.map((x) => x.uid) });
   if (!reciben.size || !vuelta.ordenada) {
     aviso(`${nombre} no sale hoy${reciben.size ? '. Sus destinos pasaron a los demás' : ''}`);
     return;

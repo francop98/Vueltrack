@@ -113,7 +113,7 @@ function pintar() {
           .map((c) => {
             const fijoDe = c.fleteroFijo ? (fleterosDelEquipo(ctx.equipo).find((f) => f.uid === c.fleteroFijo) || {}).nombre : '';
             const cuando = { siempre: 'todos los días', dias: 'sus días', pedido: 'cuando se pide' }[cuandoVa(c)];
-            const detalle = [fijoDe ? `Habitual: ${fijoDe} (${cuando})` : '', c.direccion, textoDias(c.dias), textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
+            const detalle = [fijoDe ? `Habitual: ${fijoDe} (${cuando})` : '', c.direccion, textoDias(c.dias), c.hasta ? (c.desde ? `desde ${c.desde}` : '') : textoHorario(c), (c.cargas || []).join(', '), textoMinimo(c.vehiculoMinimo), c.demora ? `se tarda ~${c.demora} min` : '', c.nota ? 'con nota' : ''].filter(Boolean).join(' · ');
             const esta = pendientesYa.has(c.id);
             return `
             <div class="fila">
@@ -122,6 +122,7 @@ function pintar() {
                 <span class="fila-cuerpo">
                   <span class="fila-titulo-texto">${esc(String(c.nombre).toUpperCase())}</span>
                   <span class="fila-detalle">${esc(detalle)}</span>
+                  ${c.hasta ? `<span class="fila-etiquetas"><span class="etiqueta etiqueta-cierre">Cierra ${esc(c.hasta)}</span></span>` : ''}
                 </span>
               </button>
               ${
